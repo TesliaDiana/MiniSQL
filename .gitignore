@@ -1,0 +1,20 @@
+# Артефакти збірки .NET
+bin/
+obj/
+
+# Локальні файли IDE
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+
+# Артефакти тестів, покриття, Stryker.NET та BenchmarkDotNet
+TestResults/
+StrykerOutput/
+BenchmarkDotNet.Artifacts/
+coverage*.xml
+coverage*.json
+
+# Тимчасові файли баз даних, створені під час локальних запусків
+*.db
