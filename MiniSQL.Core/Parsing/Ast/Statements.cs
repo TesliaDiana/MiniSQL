@@ -42,13 +42,19 @@ public sealed record OrderByItem(
     ExpressionNode Expression,
     bool IsDescending = false);
 
+/// <summary>
+/// Один INNER JOIN: таблиця, що приєднується, та умова ON.
+/// </summary>
+public sealed record JoinClause(string TableName, ExpressionNode Condition);
+
 public sealed record SelectStatement(
     IReadOnlyList<SelectItemNode> Columns,
     string TableName,
     ExpressionNode? WhereClause = null,
     IReadOnlyList<OrderByItem>? OrderBy = null,
     int? Limit = null,
-    int? Offset = null) : StatementNode;
+    int? Offset = null,
+    IReadOnlyList<JoinClause>? Joins = null) : StatementNode;
 
 public sealed record AssignmentNode(string ColumnName, ExpressionNode Value);
 

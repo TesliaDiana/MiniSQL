@@ -310,6 +310,23 @@ public sealed class Parser
         Expect(TokenType.From, "Expected 'FROM' clause in SELECT statement.");
         string tableName = ExpectIdentifier("table name").Lexeme;
 
+        var joins = new List<JoinClause>();
+        while (Current.Type is TokenType.Inner or TokenType.Join)
+        {
+            if (Match(TokenType.Inner))
+            {
+                Expect(TokenType.Join, "Expected 'JOIN' after 'INNER'.");
+            }
+            else
+            {
+                Advance(); // Голе JOIN трактуємо як INNER JOIN
+            }
+
+            string joinTableName = ExpectIdentifier("table name").Lexeme;
+            Expect(TokenType.On, "Expected 'ON' after joined table name.");
+            joins.Add(new JoinClause(joinTableName, ParseExpression()));
+        }
+
         ExpressionNode? whereClause = null;
         if (Match(TokenType.Where))
         {
@@ -351,7 +368,8 @@ public sealed class Parser
             offset = ParseNonNegativeInt("OFFSET");
         }
 
-        return new SelectStatement(columns, tableName, whereClause, orderBy, limit, offset);
+        return new SelectStatement(
+            columns, tableName, whereClause, orderBy, limit, offset, joins.Count > 0 ? joins : null);
     }
 
     private SelectItemNode ParseSelectItem()

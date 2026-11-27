@@ -40,6 +40,9 @@ public enum TokenType
     Limit,
     Offset,
     As,
+    Inner,
+    Join,
+    On,
 
     // Логічні оператори та булеві літерали
     And,

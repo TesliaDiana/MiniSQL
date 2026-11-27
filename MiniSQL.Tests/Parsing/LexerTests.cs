@@ -131,4 +131,24 @@ public sealed class LexerTests
         ex.Line.Should().Be(expectedLine);
         ex.Column.Should().Be(expectedColumn);
     }
+
+    [Fact]
+    public void Tokenize_JoinKeywords_ShouldBeCaseInsensitive()
+    {
+        var tokens = new Lexer("inner JOIN orders On a.id = b.id").Tokenize();
+
+        tokens.Select(t => t.Type).Should().Equal(
+            TokenType.Inner,
+            TokenType.Join,
+            TokenType.Identifier,
+            TokenType.On,
+            TokenType.Identifier,
+            TokenType.Dot,
+            TokenType.Identifier,
+            TokenType.Equal,
+            TokenType.Identifier,
+            TokenType.Dot,
+            TokenType.Identifier,
+            TokenType.EndOfFile);
+    }
 }

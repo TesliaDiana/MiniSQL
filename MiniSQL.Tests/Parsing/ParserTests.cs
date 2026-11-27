@@ -257,4 +257,55 @@ public sealed class ParserTests
         Action act = () => Parser.Parse(sql);
         act.Should().Throw<SqlSyntaxException>().WithMessage("*maximum depth*");
     }
+
+    [Fact]
+    public void Parse_SelectWithInnerJoins_ShouldBuildJoinClausesInOrder()
+    {
+        const string sql = """
+            SELECT users.name, orders.total
+            FROM users
+            INNER JOIN orders ON users.id = orders.user_id
+            JOIN items ON orders.id = items.order_id AND items.qty > 0
+            WHERE orders.total >= 10;
+            """;
+
+        var stmt = Parser.Parse(sql).Should().BeOfType<SelectStatement>().Subject;
+
+        stmt.TableName.Should().Be("users");
+
+        stmt.Joins.Should().NotBeNull();
+        var joins = stmt.Joins!;
+        joins.Should().HaveCount(2);
+
+        joins[0].Should().Be(new JoinClause(
+            "orders",
+            new BinaryExpression(
+                new ColumnReferenceExpression("users", "id"),
+                BinaryOperator.Equal,
+                new ColumnReferenceExpression("orders", "user_id"))));
+
+        joins[1].TableName.Should().Be("items");
+        joins[1].Condition.Should().BeOfType<BinaryExpression>()
+            .Which.Operator.Should().Be(BinaryOperator.And);
+
+        stmt.WhereClause.Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Parse_SelectWithoutJoin_ShouldLeaveJoinsNull()
+    {
+        var stmt = Parser.Parse("SELECT * FROM users").Should().BeOfType<SelectStatement>().Subject;
+        stmt.Joins.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("SELECT * FROM a INNER b ON a.id = b.id", "Expected 'JOIN' after 'INNER'")]
+    [InlineData("SELECT * FROM a JOIN b", "Expected 'ON'")]
+    [InlineData("SELECT * FROM a JOIN ON a.id = 1", "Expected table name")]
+    [InlineData("SELECT * FROM a JOIN b ON", "Expected expression")]
+    public void Parse_InvalidJoin_ShouldThrowSqlSyntaxException(string sql, string expectedMessage)
+    {
+        Action act = () => Parser.Parse(sql);
+        act.Should().Throw<SqlSyntaxException>().WithMessage($"*{expectedMessage}*");
+    }
 }

@@ -43,6 +43,9 @@ public sealed class Lexer
             ["LIMIT"] = TokenType.Limit,
             ["OFFSET"] = TokenType.Offset,
             ["AS"] = TokenType.As,
+            ["INNER"] = TokenType.Inner,
+            ["JOIN"] = TokenType.Join,
+            ["ON"] = TokenType.On,
 
             ["AND"] = TokenType.And,
             ["OR"] = TokenType.Or,
