@@ -1,0 +1,613 @@
+using MiniSQL.Core.Common;
+using MiniSQL.Core.Exceptions;
+using MiniSQL.Core.Parsing.Ast;
+using MiniSQL.Core.Storage;
+
+namespace MiniSQL.Core.Binding;
+
+public sealed class Binder
+{
+    private readonly CatalogManager _catalog;
+
+    public Binder(CatalogManager catalog)
+    {
+        _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
+    }
+
+    public BoundStatement Bind(StatementNode statement)
+    {
+        ArgumentNullException.ThrowIfNull(statement);
+
+        return statement switch
+        {
+            CreateTableStatement create => BindCreateTable(create),
+            DropTableStatement drop => BindDropTable(drop),
+            InsertStatement insert => BindInsert(insert),
+            SelectStatement select => BindSelect(select),
+            UpdateStatement update => BindUpdate(update),
+            DeleteStatement delete => BindDelete(delete),
+            _ => throw new ExecutionException($"Unsupported statement type: {statement.GetType().Name}.")
+        };
+    }
+
+    private BoundCreateTableStatement BindCreateTable(CreateTableStatement stmt)
+    {
+        if (string.IsNullOrWhiteSpace(stmt.TableName))
+        {
+            throw new ExecutionException("Table name cannot be empty.");
+        }
+
+        string tableName = stmt.TableName.Trim();
+        if (_catalog.TableExists(tableName))
+        {
+            throw new ExecutionException($"Table '{tableName}' already exists.");
+        }
+
+        if (stmt.Columns.Count == 0)
+        {
+            throw new ExecutionException($"Table '{tableName}' must have at least one column.");
+        }
+
+        var columns = new ColumnDef[stmt.Columns.Count];
+        for (int i = 0; i < stmt.Columns.Count; i++)
+        {
+            var colNode = stmt.Columns[i];
+            if (string.IsNullOrWhiteSpace(colNode.Name))
+            {
+                throw new ExecutionException("Column name cannot be empty.");
+            }
+
+            if (colNode.MaxLength.HasValue)
+            {
+                if (colNode.TypeKind != SqlTypeKind.String)
+                {
+                    throw new ExecutionException(
+                        $"Length specifier is not supported for type {colNode.TypeKind} in column '{colNode.Name}'.");
+                }
+
+                if (colNode.MaxLength.Value <= 0)
+                {
+                    throw new ExecutionException(
+                        $"Column '{colNode.Name}' length must be greater than zero.");
+                }
+            }
+
+            columns[i] = new ColumnDef(colNode.Name, MapDataType(colNode.TypeKind), colNode.IsNullable);
+        }
+
+        var schema = new Schema(columns);
+        return new BoundCreateTableStatement(tableName, schema);
+    }
+
+    private BoundDropTableStatement BindDropTable(DropTableStatement stmt)
+    {
+        var table = _catalog.GetTable(stmt.TableName);
+        return new BoundDropTableStatement(table.Name);
+    }
+
+    private BoundInsertStatement BindInsert(InsertStatement stmt)
+    {
+        var table = _catalog.GetTable(stmt.TableName);
+        var schema = table.Schema;
+
+        if (stmt.Rows.Count == 0)
+        {
+            throw new ExecutionException("INSERT statement must contain at least one row of values.");
+        }
+
+        int[] targetColumnIndices;
+        if (stmt.ColumnNames is null)
+        {
+            targetColumnIndices = new int[schema.Count];
+            for (int i = 0; i < schema.Count; i++)
+            {
+                targetColumnIndices[i] = i;
+            }
+        }
+        else
+        {
+            if (stmt.ColumnNames.Count == 0)
+            {
+                throw new ExecutionException("INSERT column list cannot be empty.");
+            }
+
+            targetColumnIndices = new int[stmt.ColumnNames.Count];
+            var specified = new HashSet<int>();
+
+            for (int i = 0; i < stmt.ColumnNames.Count; i++)
+            {
+                int colIndex = schema.GetColumnIndex(stmt.ColumnNames[i]);
+                if (!specified.Add(colIndex))
+                {
+                    throw new ExecutionException(
+                        $"Duplicate column '{stmt.ColumnNames[i]}' in INSERT column list.");
+                }
+
+                targetColumnIndices[i] = colIndex;
+            }
+
+            // Перевіряємо, що всі пропущені колонки допускають NULL
+            for (int i = 0; i < schema.Count; i++)
+            {
+                if (!specified.Contains(i) && !schema[i].IsNullable)
+                {
+                    throw new ExecutionException(
+                        $"Column '{schema[i].Name}' is NOT NULL and must be specified in INSERT.");
+                }
+            }
+        }
+
+        var boundRows = new List<IReadOnlyList<BoundExpression>>(stmt.Rows.Count);
+        var nullLiteral = new BoundLiteralExpression(DataValue.Null);
+
+        for (int r = 0; r < stmt.Rows.Count; r++)
+        {
+            var rawRow = stmt.Rows[r];
+            if (rawRow.Count != targetColumnIndices.Length)
+            {
+                throw new ExecutionException(
+                    $"INSERT row {r + 1} has {rawRow.Count} value(s), expected {targetColumnIndices.Length}.");
+            }
+
+            var alignedRow = new BoundExpression[schema.Count];
+            Array.Fill(alignedRow, nullLiteral);
+
+            for (int i = 0; i < rawRow.Count; i++)
+            {
+                int targetColIndex = targetColumnIndices[i];
+                var targetCol = schema[targetColIndex];
+
+                // У VALUES заборонено посилатися на колонки таблиці
+                var boundValue = BindExpression(rawRow[i], table: null);
+                alignedRow[targetColIndex] = CoerceForColumn(boundValue, targetCol);
+            }
+
+            boundRows.Add(alignedRow);
+        }
+
+        return new BoundInsertStatement(table, boundRows);
+    }
+
+    private BoundSelectStatement BindSelect(SelectStatement stmt)
+    {
+        var table = _catalog.GetTable(stmt.TableName);
+
+        if (stmt.Limit is < 0)
+        {
+            throw new ExecutionException($"LIMIT cannot be negative: {stmt.Limit}.");
+        }
+
+        if (stmt.Offset is < 0)
+        {
+            throw new ExecutionException($"OFFSET cannot be negative: {stmt.Offset}.");
+        }
+
+        if (stmt.Columns.Count == 0)
+        {
+            throw new ExecutionException("SELECT list cannot be empty.");
+        }
+
+        BoundExpression? boundWhere = stmt.WhereClause is not null
+            ? BindCondition(stmt.WhereClause, table, "WHERE")
+            : null;
+
+        var boundColumns = new List<BoundSelectColumn>();
+        var outputDefs = new List<ColumnDef>();
+        var explicitAliases = new Dictionary<string, List<BoundExpression>>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var item in stmt.Columns)
+        {
+            switch (item)
+            {
+                case StarSelectItem star:
+                    if (star.TableName is not null &&
+                        !string.Equals(star.TableName, table.Name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new ExecutionException(
+                            $"Unknown table qualifier '{star.TableName}' in '{star.TableName}.*'.");
+                    }
+
+                    for (int i = 0; i < table.Schema.Count; i++)
+                    {
+                        var col = table.Schema[i];
+                        var colExpr = new BoundColumnExpression(i, col.Name, col.Type);
+                        boundColumns.Add(new BoundSelectColumn(col.Name, colExpr));
+                        outputDefs.Add(col);
+                    }
+                    break;
+
+                case ExpressionSelectItem exprItem:
+                    var boundExpr = BindExpression(exprItem.Expression, table);
+                    string outputName = ResolveSelectOutputName(exprItem, boundExpr, boundColumns.Count);
+
+                    if (!string.IsNullOrWhiteSpace(exprItem.Alias))
+                    {
+                        string alias = exprItem.Alias.Trim();
+                        if (!explicitAliases.TryGetValue(alias, out var list))
+                        {
+                            list = [];
+                            explicitAliases[alias] = list;
+                        }
+                        list.Add(boundExpr);
+                    }
+
+                    boundColumns.Add(new BoundSelectColumn(outputName, boundExpr));
+
+                    bool isNullable = boundExpr switch
+                    {
+                        BoundColumnExpression bc => table.Schema[bc.ColumnIndex].IsNullable,
+                        BoundLiteralExpression bl => bl.Value.IsNull,
+                        BoundIsNullExpression => false,
+                        _ => true
+                    };
+
+                    outputDefs.Add(new ColumnDef(
+                        outputName,
+                        boundExpr.ResultType ?? DataType.String,
+                        isNullable));
+                    break;
+
+                default:
+                    throw new ExecutionException($"Unsupported SELECT item: {item.GetType().Name}.");
+            }
+        }
+
+        var outputSchema = new Schema(outputDefs);
+
+        var boundOrderBy = new List<BoundOrderByItem>();
+        if (stmt.OrderBy is not null)
+        {
+            foreach (var orderItem in stmt.OrderBy)
+            {
+                BoundExpression orderExpr;
+
+                // Підтримуємо ORDER BY <alias> із SELECT-списку
+                if (orderItem.Expression is ColumnReferenceExpression { TableName: null } colRef &&
+                    explicitAliases.TryGetValue(colRef.ColumnName, out var matchedAliases))
+                {
+                    if (matchedAliases.Count > 1)
+                    {
+                        throw new ExecutionException($"Ambiguous alias '{colRef.ColumnName}' in ORDER BY.");
+                    }
+
+                    orderExpr = matchedAliases[0];
+                }
+                else
+                {
+                    orderExpr = BindExpression(orderItem.Expression, table);
+                }
+
+                boundOrderBy.Add(new BoundOrderByItem(orderExpr, orderItem.IsDescending));
+            }
+        }
+
+        return new BoundSelectStatement(
+            table,
+            boundColumns,
+            outputSchema,
+            boundWhere,
+            boundOrderBy,
+            stmt.Limit,
+            stmt.Offset);
+    }
+
+    private BoundUpdateStatement BindUpdate(UpdateStatement stmt)
+    {
+        var table = _catalog.GetTable(stmt.TableName);
+
+        if (stmt.Assignments.Count == 0)
+        {
+            throw new ExecutionException("UPDATE statement must specify at least one column assignment.");
+        }
+
+        var assignedColumns = new HashSet<int>();
+        var boundAssignments = new List<BoundAssignment>(stmt.Assignments.Count);
+
+        foreach (var assignment in stmt.Assignments)
+        {
+            int colIndex = table.Schema.GetColumnIndex(assignment.ColumnName);
+            if (!assignedColumns.Add(colIndex))
+            {
+                throw new ExecutionException(
+                    $"Column '{assignment.ColumnName}' is assigned more than once in UPDATE.");
+            }
+
+            var targetCol = table.Schema[colIndex];
+            var boundValue = BindExpression(assignment.Value, table);
+            var coercedValue = CoerceForColumn(boundValue, targetCol);
+
+            boundAssignments.Add(new BoundAssignment(colIndex, targetCol.Name, coercedValue));
+        }
+
+        BoundExpression? boundWhere = stmt.WhereClause is not null
+            ? BindCondition(stmt.WhereClause, table, "WHERE")
+            : null;
+
+        return new BoundUpdateStatement(table, boundAssignments, boundWhere);
+    }
+
+    private BoundDeleteStatement BindDelete(DeleteStatement stmt)
+    {
+        var table = _catalog.GetTable(stmt.TableName);
+
+        BoundExpression? boundWhere = stmt.WhereClause is not null
+            ? BindCondition(stmt.WhereClause, table, "WHERE")
+            : null;
+
+        return new BoundDeleteStatement(table, boundWhere);
+    }
+
+    private BoundExpression BindCondition(ExpressionNode expr, TableMetadata table, string clauseName)
+    {
+        var bound = BindExpression(expr, table);
+        if (bound.ResultType is not null && bound.ResultType != DataType.Boolean)
+        {
+            throw new ExecutionException(
+                $"{clauseName} clause must evaluate to Boolean, but got {bound.ResultType}.");
+        }
+
+        return bound;
+    }
+
+    private BoundExpression BindExpression(ExpressionNode expr, TableMetadata? table)
+    {
+        return expr switch
+        {
+            LiteralExpression literal => BindLiteral(literal),
+            ColumnReferenceExpression colRef => BindColumnReference(colRef, table),
+            UnaryExpression unary => BindUnary(unary, table),
+            BinaryExpression binary => BindBinary(binary, table),
+            IsNullExpression isNull => new BoundIsNullExpression(BindExpression(isNull.Operand, table), isNull.IsNegated),
+            _ => throw new ExecutionException($"Unsupported expression type: {expr.GetType().Name}.")
+        };
+    }
+
+    private static BoundLiteralExpression BindLiteral(LiteralExpression literal)
+    {
+        DataValue value = literal.Kind switch
+        {
+            LiteralKind.Null => DataValue.Null,
+            LiteralKind.Integer => literal.Value switch
+            {
+                int i => DataValue.FromInt32(i),
+                long l when l is >= int.MinValue and <= int.MaxValue => DataValue.FromInt32((int)l),
+                long l => throw new ExecutionException($"Integer literal {l} is out of Int32 range."),
+                _ => throw new ExecutionException($"Invalid integer literal value: '{literal.Value}'.")
+            },
+            LiteralKind.Float => literal.Value switch
+            {
+                double d => DataValue.FromDouble(d),
+                float f => DataValue.FromDouble(f),
+                decimal m => DataValue.FromDouble((double)m),
+                int i => DataValue.FromDouble(i),
+                long l => DataValue.FromDouble(l),
+                _ => throw new ExecutionException($"Invalid float literal value: '{literal.Value}'.")
+            },
+            LiteralKind.String => literal.Value is string s
+                ? DataValue.FromString(s)
+                : throw new ExecutionException($"Invalid string literal value: '{literal.Value}'."),
+            LiteralKind.Boolean => literal.Value is bool b
+                ? DataValue.FromBoolean(b)
+                : throw new ExecutionException($"Invalid boolean literal value: '{literal.Value}'."),
+            _ => throw new ExecutionException($"Unsupported literal kind: {literal.Kind}.")
+        };
+
+        return new BoundLiteralExpression(value);
+    }
+
+    private static BoundColumnExpression BindColumnReference(ColumnReferenceExpression colRef, TableMetadata? table)
+    {
+        if (table is null)
+        {
+            throw new ExecutionException($"Column '{colRef.ColumnName}' cannot be referenced in this context.");
+        }
+
+        if (colRef.TableName is not null &&
+            !string.Equals(colRef.TableName, table.Name, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ExecutionException(
+                $"Unknown table qualifier '{colRef.TableName}' in column reference '{colRef.TableName}.{colRef.ColumnName}'.");
+        }
+
+        int colIndex = table.Schema.GetColumnIndex(colRef.ColumnName);
+        var col = table.Schema[colIndex];
+        return new BoundColumnExpression(colIndex, col.Name, col.Type);
+    }
+
+    private BoundExpression BindUnary(UnaryExpression unary, TableMetadata? table)
+    {
+        // Коректна обробка -2147483648 (int.MinValue), якщо парсер зберіг 2147483648 як long
+        if (unary.Operator == UnaryOperator.Negate &&
+            unary.Operand is LiteralExpression { Kind: LiteralKind.Integer, Value: long l } &&
+            l == 2147483648L)
+        {
+            return new BoundLiteralExpression(DataValue.FromInt32(int.MinValue));
+        }
+
+        var operand = BindExpression(unary.Operand, table);
+
+        switch (unary.Operator)
+        {
+            case UnaryOperator.Plus:
+            case UnaryOperator.Negate:
+                if (operand.ResultType is not (null or DataType.Int32 or DataType.Double))
+                {
+                    throw new ExecutionException(
+                        $"Unary operator '{unary.Operator}' requires a numeric operand, but got {operand.ResultType}.");
+                }
+
+                return new BoundUnaryExpression(unary.Operator, operand, operand.ResultType);
+
+            case UnaryOperator.Not:
+                if (operand.ResultType is not (null or DataType.Boolean))
+                {
+                    throw new ExecutionException(
+                        $"Unary operator 'NOT' requires a Boolean operand, but got {operand.ResultType}.");
+                }
+
+                return new BoundUnaryExpression(unary.Operator, operand, DataType.Boolean);
+
+            default:
+                throw new ExecutionException($"Unsupported unary operator: {unary.Operator}.");
+        }
+    }
+
+    private BoundExpression BindBinary(BinaryExpression binary, TableMetadata? table)
+    {
+        var left = BindExpression(binary.Left, table);
+        var right = BindExpression(binary.Right, table);
+
+        switch (binary.Operator)
+        {
+            case BinaryOperator.And:
+            case BinaryOperator.Or:
+                if (left.ResultType is not (null or DataType.Boolean) ||
+                    right.ResultType is not (null or DataType.Boolean))
+                {
+                    throw new ExecutionException(
+                        $"Logical operator '{binary.Operator}' requires Boolean operands, " +
+                        $"but got {FormatType(left.ResultType)} and {FormatType(right.ResultType)}.");
+                }
+
+                return new BoundBinaryExpression(left, binary.Operator, right, DataType.Boolean);
+
+            case BinaryOperator.Add:
+            case BinaryOperator.Subtract:
+            case BinaryOperator.Multiply:
+            case BinaryOperator.Divide:
+                return BindArithmetic(left, binary.Operator, right);
+
+            case BinaryOperator.Equal:
+            case BinaryOperator.NotEqual:
+            case BinaryOperator.Less:
+            case BinaryOperator.LessOrEqual:
+            case BinaryOperator.Greater:
+            case BinaryOperator.GreaterOrEqual:
+                return BindComparison(left, binary.Operator, right);
+
+            default:
+                throw new ExecutionException($"Unsupported binary operator: {binary.Operator}.");
+        }
+    }
+
+    private static BoundBinaryExpression BindArithmetic(
+        BoundExpression left,
+        BinaryOperator op,
+        BoundExpression right)
+    {
+        if (!IsNumericOrNull(left.ResultType) || !IsNumericOrNull(right.ResultType))
+        {
+            throw new ExecutionException(
+                $"Arithmetic operator '{op}' requires numeric operands, " +
+                $"but got {FormatType(left.ResultType)} and {FormatType(right.ResultType)}.");
+        }
+
+        if (left.ResultType is null || right.ResultType is null)
+        {
+            return new BoundBinaryExpression(left, op, right, left.ResultType ?? right.ResultType);
+        }
+
+        if (left.ResultType == DataType.Double && right.ResultType == DataType.Int32)
+        {
+            right = new BoundCastExpression(right, DataType.Double);
+            return new BoundBinaryExpression(left, op, right, DataType.Double);
+        }
+
+        if (left.ResultType == DataType.Int32 && right.ResultType == DataType.Double)
+        {
+            left = new BoundCastExpression(left, DataType.Double);
+            return new BoundBinaryExpression(left, op, right, DataType.Double);
+        }
+
+        return new BoundBinaryExpression(left, op, right, left.ResultType);
+    }
+
+    private static BoundBinaryExpression BindComparison(
+        BoundExpression left,
+        BinaryOperator op,
+        BoundExpression right)
+    {
+        if (left.ResultType is null || right.ResultType is null)
+        {
+            return new BoundBinaryExpression(left, op, right, DataType.Boolean);
+        }
+
+        if (left.ResultType == right.ResultType)
+        {
+            return new BoundBinaryExpression(left, op, right, DataType.Boolean);
+        }
+
+        if (left.ResultType == DataType.Double && right.ResultType == DataType.Int32)
+        {
+            right = new BoundCastExpression(right, DataType.Double);
+            return new BoundBinaryExpression(left, op, right, DataType.Boolean);
+        }
+
+        if (left.ResultType == DataType.Int32 && right.ResultType == DataType.Double)
+        {
+            left = new BoundCastExpression(left, DataType.Double);
+            return new BoundBinaryExpression(left, op, right, DataType.Boolean);
+        }
+
+        throw new ExecutionException(
+            $"Cannot apply operator '{op}' to operands of types {left.ResultType} and {right.ResultType}.");
+    }
+
+    private static BoundExpression CoerceForColumn(BoundExpression expr, ColumnDef column)
+    {
+        if (expr.ResultType is null)
+        {
+            if (!column.IsNullable)
+            {
+                throw new ExecutionException($"Column '{column.Name}' cannot be NULL.");
+            }
+
+            return expr;
+        }
+
+        if (expr.ResultType == column.Type)
+        {
+            return expr;
+        }
+
+        if (expr.ResultType == DataType.Int32 && column.Type == DataType.Double)
+        {
+            return new BoundCastExpression(expr, DataType.Double);
+        }
+
+        throw new ExecutionException(
+            $"Type mismatch for column '{column.Name}': cannot assign {expr.ResultType} to {column.Type}.");
+    }
+
+    private static string ResolveSelectOutputName(
+        ExpressionSelectItem item,
+        BoundExpression boundExpr,
+        int columnIndex)
+    {
+        if (!string.IsNullOrWhiteSpace(item.Alias))
+        {
+            return item.Alias.Trim();
+        }
+
+        if (boundExpr is BoundColumnExpression col)
+        {
+            return col.ColumnName;
+        }
+
+        return $"col_{columnIndex}";
+    }
+
+    private static DataType MapDataType(SqlTypeKind kind) => kind switch
+    {
+        SqlTypeKind.Int => DataType.Int32,
+        SqlTypeKind.String => DataType.String,
+        SqlTypeKind.Bool => DataType.Boolean,
+        SqlTypeKind.Double => DataType.Double,
+        _ => throw new ExecutionException($"Unsupported SQL type: {kind}.")
+    };
+
+    private static bool IsNumericOrNull(DataType? type) =>
+        type is null or DataType.Int32 or DataType.Double;
+
+    private static string FormatType(DataType? type) => type?.ToString() ?? "NULL";
+}
