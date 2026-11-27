@@ -5,13 +5,21 @@ using MiniSQL.Core.Parsing.Ast;
 namespace MiniSQL.Core.Parsing;
 
 /// <summary>
-/// Рекурсивний спадний (LL) парсер SQL-запитів.
-/// Пріоритет виразів (від найнижчого до найвищого):
-/// OR -> AND -> NOT -> (=, !=, <, <=, >, >=, IS [NOT] NULL) -> (+, -) -> (*, /) -> унарні (+, -) -> первинні.
+/// Рекурсивний спадний парсер SQL-інструкцій із Pratt-парсингом виразів (Binding Power).
+/// Пріоритети (від найнижчого): OR -> AND -> NOT -> порівняння та IS [NOT] NULL -> (+, -) -> (*, /) -> унарні (+, -).
 /// </summary>
 public sealed class Parser
 {
     private const int MaxExpressionDepth = 128;
+
+    // Binding Power: чим більше число, тим сильніше оператор "тримає" операнди
+    private const int BpOr = 1;
+    private const int BpAnd = 3;
+    private const int BpNot = 5;
+    private const int BpComparison = 7;
+    private const int BpAdditive = 9;
+    private const int BpMultiplicative = 11;
+    private const int BpUnary = 13;
 
     private readonly IReadOnlyList<Token> _tokens;
     private int _position;
@@ -430,17 +438,12 @@ public sealed class Parser
     }
 
     // ==================== Вирази (Expressions) ====================
-
     private ExpressionNode ParseExpression()
     {
-        if (++_expressionDepth > MaxExpressionDepth)
-        {
-            throw SyntaxError($"Expression nesting exceeds maximum depth ({MaxExpressionDepth}).", Current);
-        }
-
+        EnterNesting();
         try
         {
-            return ParseOr();
+            return ParseBindingPower(0);
         }
         finally
         {
@@ -448,132 +451,102 @@ public sealed class Parser
         }
     }
 
-    private ExpressionNode ParseOr()
-    {
-        var left = ParseAnd();
-        while (Match(TokenType.Or))
-        {
-            var right = ParseAnd();
-            left = new BinaryExpression(left, BinaryOperator.Or, right);
-        }
-
-        return left;
-    }
-
-    private ExpressionNode ParseAnd()
-    {
-        var left = ParseNot();
-        while (Match(TokenType.And))
-        {
-            var right = ParseNot();
-            left = new BinaryExpression(left, BinaryOperator.And, right);
-        }
-
-        return left;
-    }
-
-    private ExpressionNode ParseNot()
-    {
-        if (Match(TokenType.Not))
-        {
-            EnterNesting();
-            try
-            {
-                return new UnaryExpression(UnaryOperator.Not, ParseNot());
-            }
-            finally
-            {
-                _expressionDepth--;
-            }
-        }
-
-        return ParseComparison();
-    }
-
-    private ExpressionNode ParseComparison()
-    {
-        var left = ParseAdditive();
-
-        if (Match(TokenType.Is))
-        {
-            bool isNegated = Match(TokenType.Not);
-            Expect(TokenType.Null, "Expected 'NULL' after 'IS'.");
-            return new IsNullExpression(left, isNegated);
-        }
-
-        BinaryOperator? op = Current.Type switch
-        {
-            TokenType.Equal => BinaryOperator.Equal,
-            TokenType.NotEqual => BinaryOperator.NotEqual,
-            TokenType.Less => BinaryOperator.Less,
-            TokenType.LessOrEqual => BinaryOperator.LessOrEqual,
-            TokenType.Greater => BinaryOperator.Greater,
-            TokenType.GreaterOrEqual => BinaryOperator.GreaterOrEqual,
-            _ => null
-        };
-
-        if (op is not null)
-        {
-            Advance();
-            var right = ParseAdditive();
-            return new BinaryExpression(left, op.Value, right);
-        }
-
-        return left;
-    }
-
-    private ExpressionNode ParseAdditive()
-    {
-        var left = ParseMultiplicative();
-
-        while (Current.Type is TokenType.Plus or TokenType.Minus)
-        {
-            var op = Advance().Type == TokenType.Plus ? BinaryOperator.Add : BinaryOperator.Subtract;
-            var right = ParseMultiplicative();
-            left = new BinaryExpression(left, op, right);
-        }
-
-        return left;
-    }
-
-    private ExpressionNode ParseMultiplicative()
-    {
-        var left = ParseUnary();
-
-        while (Current.Type is TokenType.Star or TokenType.Slash)
-        {
-            var op = Advance().Type == TokenType.Star ? BinaryOperator.Multiply : BinaryOperator.Divide;
-            var right = ParseUnary();
-            left = new BinaryExpression(left, op, right);
-        }
-
-        return left;
-    }
-
-    private ExpressionNode ParseUnary()
-    {
-        if (Current.Type is TokenType.Minus or TokenType.Plus)
-        {
-            var op = Advance().Type == TokenType.Minus ? UnaryOperator.Negate : UnaryOperator.Plus;
-            EnterNesting();
-            try
-            {
-                return new UnaryExpression(op, ParseUnary());
-            }
-            finally
-            {
-                _expressionDepth--;
-            }
-        }
-
-        return ParsePrimary();
-    }
-
     private void EnterNesting()
     {
         if (++_expressionDepth > MaxExpressionDepth)
         {
             throw SyntaxError($"Expression nesting exceeds maximum depth ({MaxExpressionDepth}).", Current);
+        }
+    }
+
+    /// <summary>
+    /// Ядро Pratt-парсера: парсить вираз, поки наступний оператор має Binding Power не менший за minBp.
+    /// </summary>
+    private ExpressionNode ParseBindingPower(int minBp)
+    {
+        var left = ParsePrefix();
+
+        while (true)
+        {
+            // IS [NOT] NULL — постфіксний оператор із пріоритетом порівняння
+            if (Current.Type == TokenType.Is)
+            {
+                if (BpComparison < minBp)
+                {
+                    break;
+                }
+
+                Advance();
+                bool isNegated = Match(TokenType.Not);
+                Expect(TokenType.Null, "Expected 'NULL' after 'IS'.");
+                left = new IsNullExpression(left, isNegated);
+                continue;
+            }
+
+            if (!TryGetInfix(Current.Type, out var op, out int bp) || bp < minBp)
+            {
+                break;
+            }
+
+            Advance();
+            var right = ParseBindingPower(bp + 1); // +1 дає ліву асоціативність
+            left = new BinaryExpression(left, op, right);
+        }
+
+        return left;
+    }
+
+    private ExpressionNode ParsePrefix()
+    {
+        switch (Current.Type)
+        {
+            case TokenType.Not:
+                Advance();
+                EnterNesting();
+                try
+                {
+                    return new UnaryExpression(UnaryOperator.Not, ParseBindingPower(BpNot));
+                }
+                finally
+                {
+                    _expressionDepth--;
+                }
+
+            case TokenType.Minus:
+            case TokenType.Plus:
+                var op = Advance().Type == TokenType.Minus ? UnaryOperator.Negate : UnaryOperator.Plus;
+                EnterNesting();
+                try
+                {
+                    return new UnaryExpression(op, ParseBindingPower(BpUnary));
+                }
+                finally
+                {
+                    _expressionDepth--;
+                }
+
+            default:
+                return ParsePrimary();
+        }
+    }
+
+    private static bool TryGetInfix(TokenType type, out BinaryOperator op, out int bindingPower)
+    {
+        switch (type)
+        {
+            case TokenType.Or: op = BinaryOperator.Or; bindingPower = BpOr; return true;
+            case TokenType.And: op = BinaryOperator.And; bindingPower = BpAnd; return true;
+            case TokenType.Equal: op = BinaryOperator.Equal; bindingPower = BpComparison; return true;
+            case TokenType.NotEqual: op = BinaryOperator.NotEqual; bindingPower = BpComparison; return true;
+            case TokenType.Less: op = BinaryOperator.Less; bindingPower = BpComparison; return true;
+            case TokenType.LessOrEqual: op = BinaryOperator.LessOrEqual; bindingPower = BpComparison; return true;
+            case TokenType.Greater: op = BinaryOperator.Greater; bindingPower = BpComparison; return true;
+            case TokenType.GreaterOrEqual: op = BinaryOperator.GreaterOrEqual; bindingPower = BpComparison; return true;
+            case TokenType.Plus: op = BinaryOperator.Add; bindingPower = BpAdditive; return true;
+            case TokenType.Minus: op = BinaryOperator.Subtract; bindingPower = BpAdditive; return true;
+            case TokenType.Star: op = BinaryOperator.Multiply; bindingPower = BpMultiplicative; return true;
+            case TokenType.Slash: op = BinaryOperator.Divide; bindingPower = BpMultiplicative; return true;
+            default: op = default; bindingPower = 0; return false;
         }
     }
 
