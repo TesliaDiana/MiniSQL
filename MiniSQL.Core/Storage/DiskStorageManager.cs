@@ -38,7 +38,7 @@ public sealed class DiskStorageManager : IDiskManager
             FileMode.OpenOrCreate,
             FileAccess.ReadWrite,
             FileShare.None,
-            bufferSize: EngineConstants.PageSize,
+            bufferSize: 0,
             options: FileOptions.RandomAccess);
 
         long fileLength = _fileStream.Length;

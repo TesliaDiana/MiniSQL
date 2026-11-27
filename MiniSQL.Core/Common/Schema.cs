@@ -12,6 +12,11 @@ public sealed class Schema : IEquatable<Schema>
     public ColumnDef this[int index] => _columns[index];
 
     public Schema(IEnumerable<ColumnDef> columns)
+        : this(columns, allowDuplicateNames: false)
+    {
+    }
+
+    private Schema(IEnumerable<ColumnDef> columns, bool allowDuplicateNames)
     {
         ArgumentNullException.ThrowIfNull(columns);
 
@@ -20,12 +25,15 @@ public sealed class Schema : IEquatable<Schema>
 
         for (int i = 0; i < _columns.Length; i++)
         {
-            if (!_nameToIndex.TryAdd(_columns[i].Name, i))
+            if (!_nameToIndex.TryAdd(_columns[i].Name, i) && !allowDuplicateNames)
             {
                 throw new ExecutionException($"Duplicate column name '{_columns[i].Name}' in schema.");
             }
         }
     }
+
+    public static Schema CreateResultSchema(IEnumerable<ColumnDef> columns) =>
+        new(columns, allowDuplicateNames: true);
 
     public bool TryGetColumnIndex(string columnName, out int index)
     {

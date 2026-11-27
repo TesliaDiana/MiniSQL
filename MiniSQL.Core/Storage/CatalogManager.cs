@@ -334,7 +334,15 @@ public sealed class CatalogManager
                         $"Corrupted Page 0: invalid flags byte (0x{flags:X2}) in column '{colName}'.");
                 }
 
-                columns[c] = new ColumnDef(colName, dataType, IsNullable: (flags & 1) != 0);
+                try
+                {
+                    columns[c] = new ColumnDef(colName, dataType, IsNullable: (flags & 1) != 0);
+                }
+                catch (ArgumentException ex)
+                {
+                    throw new CorruptedPageException(
+                        $"Corrupted Page 0: invalid column definition '{colName}' in table '{tableName}'.", ex);
+                }
             }
 
             Schema schema;
@@ -342,7 +350,7 @@ public sealed class CatalogManager
             {
                 schema = new Schema([.. columns]);
             }
-            catch (ArgumentException ex)
+            catch (Exception ex) when (ex is ArgumentException or ExecutionException)
             {
                 throw new CorruptedPageException(
                     $"Corrupted Page 0: invalid schema definition for table '{tableName}'.", ex);

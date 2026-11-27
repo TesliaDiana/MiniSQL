@@ -16,17 +16,6 @@ public sealed class CorruptedPageException : MiniSqlException
         : base(message, innerException) { }
 }
 
-public sealed class SqlParseException : MiniSqlException
-{
-    public int? Position { get; }
-
-    public SqlParseException(string message, int? position = null)
-        : base(position.HasValue ? $"{message} (at position {position.Value})" : message)
-    {
-        Position = position;
-    }
-}
-
 public sealed class ExecutionException : MiniSqlException
 {
     public ExecutionException(string message) : base(message) { }

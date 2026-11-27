@@ -23,6 +23,7 @@ public static class ExpressionEvaluator
         {
             BoundLiteralExpression literal => literal.Value,
             BoundColumnExpression column => EvaluateColumn(column, row),
+            BoundCastExpression cast => EvaluateCast(cast, row),
             BoundUnaryExpression unary => EvaluateUnary(unary, row),
             BoundBinaryExpression binary => EvaluateBinary(binary, row),
             BoundIsNullExpression isNull => EvaluateIsNull(isNull, row),
@@ -265,6 +266,26 @@ public static class ExpressionEvaluator
         }
 
         return DataValue.FromDouble(doubleRes);
+    }
+
+    private static DataValue EvaluateCast(BoundCastExpression cast, IReadOnlyList<DataValue> row)
+    {
+        var value = Evaluate(cast.Operand, row);
+        if (value.IsNull)
+        {
+            return DataValue.Null;
+        }
+
+        if (value.Type == cast.TargetType)
+        {
+            return value;
+        }
+
+        return (value.Type, cast.TargetType) switch
+        {
+            (DataType.Int32, DataType.Double) => DataValue.FromDouble(value.AsInt32),
+            _ => throw new ExecutionException($"Cannot cast value of type {value.Type} to {cast.TargetType}.")
+        };
     }
 
     private static bool IsNumeric(DataType? type) => type is DataType.Int32 or DataType.Double;

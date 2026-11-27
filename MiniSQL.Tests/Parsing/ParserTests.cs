@@ -238,4 +238,23 @@ public sealed class ParserTests
         Action act = () => Parser.Parse(deeplyNested);
         act.Should().Throw<SqlSyntaxException>().WithMessage("*maximum depth*");
     }
+
+    [Fact]
+    public void Parse_ExcessiveUnaryChain_ShouldThrowSqlSyntaxException()
+    {
+        // Пробіл після кожного мінуса обов'язковий: "--" лексер сприймає як коментар
+        string sql = "SELECT " + string.Concat(Enumerable.Repeat("- ", 5000)) + "1 FROM t";
+
+        Action act = () => Parser.Parse(sql);
+        act.Should().Throw<SqlSyntaxException>().WithMessage("*maximum depth*");
+    }
+
+    [Fact]
+    public void Parse_ExcessiveNotChain_ShouldThrowSqlSyntaxException()
+    {
+        string sql = "SELECT * FROM t WHERE " + string.Concat(Enumerable.Repeat("NOT ", 5000)) + "TRUE";
+
+        Action act = () => Parser.Parse(sql);
+        act.Should().Throw<SqlSyntaxException>().WithMessage("*maximum depth*");
+    }
 }

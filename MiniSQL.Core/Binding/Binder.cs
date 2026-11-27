@@ -252,7 +252,7 @@ public sealed class Binder
             }
         }
 
-        var outputSchema = new Schema(outputDefs);
+        var outputSchema = Schema.CreateResultSchema(outputDefs);
 
         var boundOrderBy = new List<BoundOrderByItem>();
         if (stmt.OrderBy is not null)

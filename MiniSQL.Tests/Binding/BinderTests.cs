@@ -10,7 +10,7 @@ namespace MiniSQL.Tests.Binding;
 public sealed class BinderTests : IDisposable
 {
     private readonly string _dbPath;
-    private readonly DiskManager _diskManager;
+    private readonly DiskStorageManager _diskManager;
     private readonly BufferPoolManager _bufferPool;
     private readonly CatalogManager _catalog;
     private readonly Binder _binder;
@@ -18,7 +18,7 @@ public sealed class BinderTests : IDisposable
     public BinderTests()
     {
         _dbPath = Path.Combine(Path.GetTempPath(), $"minisql_binder_{Guid.NewGuid():N}.db");
-        _diskManager = new DiskManager(_dbPath);
+        _diskManager = new DiskStorageManager(_dbPath);
         _bufferPool = new BufferPoolManager(_diskManager, 16);
         _catalog = CatalogManager.CreateNew(_bufferPool);
         _binder = new Binder(_catalog);

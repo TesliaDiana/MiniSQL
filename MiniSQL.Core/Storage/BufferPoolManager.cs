@@ -51,15 +51,7 @@ public sealed class BufferPoolManager : IDisposable
         var frame = ObtainFreeFrame();
         frame.Reset(pageId);
 
-        try
-        {
-            _diskManager.ReadPage(pageId, frame.Data);
-        }
-        catch
-        {
-            // Якщо читання з диска впало, повертаємо фрейм як вільний, щоб не засмітити _pageTable
-            throw;
-        }
+        _diskManager.ReadPage(pageId, frame.Data);
 
         frame.PinCount = 1;
         _pageTable[pageId] = frame;

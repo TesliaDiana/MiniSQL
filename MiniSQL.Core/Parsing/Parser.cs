@@ -476,7 +476,15 @@ public sealed class Parser
     {
         if (Match(TokenType.Not))
         {
-            return new UnaryExpression(UnaryOperator.Not, ParseNot());
+            EnterNesting();
+            try
+            {
+                return new UnaryExpression(UnaryOperator.Not, ParseNot());
+            }
+            finally
+            {
+                _expressionDepth--;
+            }
         }
 
         return ParseComparison();
@@ -544,17 +552,29 @@ public sealed class Parser
 
     private ExpressionNode ParseUnary()
     {
-        if (Match(TokenType.Minus))
+        if (Current.Type is TokenType.Minus or TokenType.Plus)
         {
-            return new UnaryExpression(UnaryOperator.Negate, ParseUnary());
-        }
-
-        if (Match(TokenType.Plus))
-        {
-            return new UnaryExpression(UnaryOperator.Plus, ParseUnary());
+            var op = Advance().Type == TokenType.Minus ? UnaryOperator.Negate : UnaryOperator.Plus;
+            EnterNesting();
+            try
+            {
+                return new UnaryExpression(op, ParseUnary());
+            }
+            finally
+            {
+                _expressionDepth--;
+            }
         }
 
         return ParsePrimary();
+    }
+
+    private void EnterNesting()
+    {
+        if (++_expressionDepth > MaxExpressionDepth)
+        {
+            throw SyntaxError($"Expression nesting exceeds maximum depth ({MaxExpressionDepth}).", Current);
+        }
     }
 
     private ExpressionNode ParsePrimary()

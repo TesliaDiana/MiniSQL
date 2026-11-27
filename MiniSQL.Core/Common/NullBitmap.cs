@@ -36,13 +36,14 @@ public static class NullBitmap
 
     public static bool IsNull(ReadOnlySpan<byte> bitmap, int columnIndex)
     {
+        if (columnIndex < 0 || (columnIndex / 8) >= bitmap.Length)
+        {
+            throw new CorruptedPageException(
+                $"Column index {columnIndex} is out of range for NullBitmap of length {bitmap.Length}.");
+        }
+
         int byteIndex = columnIndex / 8;
         int bitMask = 1 << (columnIndex % 8);
-
-        if (byteIndex < 0 || byteIndex >= bitmap.Length)
-        {
-            throw new CorruptedPageException($"Column index {columnIndex} is out of range for NullBitmap of length {bitmap.Length}.");
-        }
 
         return (bitmap[byteIndex] & bitMask) != 0;
     }
