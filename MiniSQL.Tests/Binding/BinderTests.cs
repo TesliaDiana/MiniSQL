@@ -291,4 +291,143 @@ public sealed class BinderTests : IDisposable
         Assert.False(isNull.IsNegated);
         Assert.Equal(DataType.Boolean, isNull.ResultType);
     }
+
+    private void CreateOrdersTable()
+    {
+        _catalog.CreateTable("orders", new Schema(
+        [
+            new ColumnDef("id", DataType.Int32, IsNullable: false),
+            new ColumnDef("user_id", DataType.Int32, IsNullable: false),
+            new ColumnDef("total", DataType.Double, IsNullable: true)
+        ]));
+    }
+
+    private static JoinClause UsersOrdersJoin() => new(
+        "orders",
+        new BinaryExpression(
+            new ColumnReferenceExpression("users", "id"),
+            BinaryOperator.Equal,
+            new ColumnReferenceExpression("orders", "user_id")));
+
+    [Fact]
+    public void BindSelect_InnerJoin_ResolvesColumnsToCombinedRowIndices()
+    {
+        CreateOrdersTable();
+        // Об'єднаний рядок: users(id=0, name=1, balance=2, is_active=3) + orders(id=4, user_id=5, total=6)
+
+        var stmt = new SelectStatement(
+            [
+                new ExpressionSelectItem(new ColumnReferenceExpression("users", "name")),
+                new ExpressionSelectItem(new ColumnReferenceExpression("orders", "id"), "order_id"),
+                new ExpressionSelectItem(new ColumnReferenceExpression(null, "total"))
+            ],
+            "users",
+            WhereClause: new BinaryExpression(
+                new ColumnReferenceExpression("orders", "total"),
+                BinaryOperator.Greater,
+                new LiteralExpression(LiteralKind.Integer, 10)),
+            Joins: [UsersOrdersJoin()]);
+
+        var bound = Assert.IsType<BoundSelectStatement>(_binder.Bind(stmt));
+
+        var join = Assert.Single(bound.Joins);
+        Assert.Equal("orders", join.Table.Name);
+        var condition = Assert.IsType<BoundBinaryExpression>(join.Condition);
+        Assert.Equal(0, Assert.IsType<BoundColumnExpression>(condition.Left).ColumnIndex);
+        Assert.Equal(5, Assert.IsType<BoundColumnExpression>(condition.Right).ColumnIndex);
+
+        Assert.Equal(1, Assert.IsType<BoundColumnExpression>(bound.Columns[0].Expression).ColumnIndex);
+        Assert.Equal(4, Assert.IsType<BoundColumnExpression>(bound.Columns[1].Expression).ColumnIndex);
+        Assert.Equal(6, Assert.IsType<BoundColumnExpression>(bound.Columns[2].Expression).ColumnIndex);
+
+        Assert.Equal("name", bound.OutputSchema[0].Name);
+        Assert.Equal("order_id", bound.OutputSchema[1].Name);
+        Assert.Equal("total", bound.OutputSchema[2].Name);
+        Assert.Equal(DataType.Double, bound.OutputSchema[2].Type);
+
+        // total > 10 -> 10 приводиться до Double
+        var where = Assert.IsType<BoundBinaryExpression>(bound.WhereClause);
+        Assert.IsType<BoundCastExpression>(where.Right);
+    }
+
+    [Fact]
+    public void BindSelect_InnerJoin_StarExpandsAllTablesAndQualifiedStarExpandsOne()
+    {
+        CreateOrdersTable();
+
+        var all = Assert.IsType<BoundSelectStatement>(_binder.Bind(
+            new SelectStatement([new StarSelectItem()], "users", Joins: [UsersOrdersJoin()])));
+        Assert.Equal(7, all.Columns.Count);
+        Assert.Equal(7, all.OutputSchema.Count);
+
+        var ordersOnly = Assert.IsType<BoundSelectStatement>(_binder.Bind(
+            new SelectStatement([new StarSelectItem("orders")], "users", Joins: [UsersOrdersJoin()])));
+        Assert.Equal(3, ordersOnly.Columns.Count);
+        Assert.Equal(4, Assert.IsType<BoundColumnExpression>(ordersOnly.Columns[0].Expression).ColumnIndex);
+        Assert.Equal("user_id", ordersOnly.OutputSchema[1].Name);
+    }
+
+    [Fact]
+    public void BindSelect_InnerJoin_AllowsSameColumnNameFromBothTablesInOutput()
+    {
+        CreateOrdersTable();
+
+        var stmt = new SelectStatement(
+            [
+                new ExpressionSelectItem(new ColumnReferenceExpression("users", "id")),
+                new ExpressionSelectItem(new ColumnReferenceExpression("orders", "id"))
+            ],
+            "users",
+            Joins: [UsersOrdersJoin()]);
+
+        var bound = Assert.IsType<BoundSelectStatement>(_binder.Bind(stmt));
+
+        Assert.Equal(2, bound.OutputSchema.Count);
+        Assert.Equal("id", bound.OutputSchema[0].Name);
+        Assert.Equal("id", bound.OutputSchema[1].Name);
+    }
+
+    [Fact]
+    public void BindSelect_InnerJoin_UnqualifiedColumnPresentInBothTables_ThrowsAmbiguous()
+    {
+        CreateOrdersTable();
+
+        var stmt = new SelectStatement(
+            [new ExpressionSelectItem(new ColumnReferenceExpression(null, "id"))],
+            "users",
+            Joins: [UsersOrdersJoin()]);
+
+        var ex = Assert.Throws<ExecutionException>(() => _binder.Bind(stmt));
+        Assert.Contains("Ambiguous", ex.Message);
+    }
+
+    [Fact]
+    public void BindSelect_InvalidJoins_ThrowExecutionException()
+    {
+        CreateOrdersTable();
+
+        // Невідома таблиця в JOIN
+        Assert.Throws<ExecutionException>(() => _binder.Bind(new SelectStatement(
+            [new StarSelectItem()], "users",
+            Joins: [new JoinClause("missing", new LiteralExpression(LiteralKind.Boolean, true))])));
+
+        // Та сама таблиця двічі (аліасів немає)
+        Assert.Throws<ExecutionException>(() => _binder.Bind(new SelectStatement(
+            [new StarSelectItem()], "users",
+            Joins: [new JoinClause("users", new LiteralExpression(LiteralKind.Boolean, true))])));
+
+        // Умова ON не Boolean
+        Assert.Throws<ExecutionException>(() => _binder.Bind(new SelectStatement(
+            [new StarSelectItem()], "users",
+            Joins: [new JoinClause("orders", new ColumnReferenceExpression("users", "id"))])));
+
+        // Невідомий префікс таблиці у WHERE
+        Assert.Throws<ExecutionException>(() => _binder.Bind(new SelectStatement(
+            [new StarSelectItem()], "users",
+            WhereClause: new BinaryExpression(
+                new ColumnReferenceExpression("ghost", "id"),
+                BinaryOperator.Equal,
+                new LiteralExpression(LiteralKind.Integer, 1)),
+            Joins: [UsersOrdersJoin()])));
+    }
 }

@@ -30,8 +30,17 @@ public sealed record BoundOrderByItem(
     BoundExpression Expression,
     bool IsDescending);
 
+/// <summary>
+/// Один JOIN: таблиця та умова ON. Індекси колонок в умові відповідають
+/// об'єднаному рядку "головна таблиця + усі JOIN-таблиці до цього включно".
+/// </summary>
+public sealed record BoundJoin(
+    TableMetadata Table,
+    BoundExpression Condition);
+
 public sealed record BoundSelectStatement(
     TableMetadata Table,
+    IReadOnlyList<BoundJoin> Joins,
     IReadOnlyList<BoundSelectColumn> Columns,
     Schema OutputSchema,
     BoundExpression? WhereClause,

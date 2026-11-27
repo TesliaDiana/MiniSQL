@@ -158,7 +158,7 @@ public sealed class Binder
                 var targetCol = schema[targetColIndex];
 
                 // У VALUES заборонено посилатися на колонки таблиці
-                var boundValue = BindExpression(rawRow[i], table: null);
+                var boundValue = BindExpression(rawRow[i], scope: null);
                 alignedRow[targetColIndex] = CoerceForColumn(boundValue, targetCol);
             }
 
@@ -187,8 +187,32 @@ public sealed class Binder
             throw new ExecutionException("SELECT list cannot be empty.");
         }
 
+        // Таблиці, видимі в запиті: головна з FROM та по одній на кожен JOIN.
+        // Умова ON кожного JOIN бачить лише таблиці, оголошені до нього включно.
+        var scopeTables = new List<TableMetadata> { table };
+        var boundJoins = new List<BoundJoin>();
+
+        if (stmt.Joins is not null)
+        {
+            foreach (var join in stmt.Joins)
+            {
+                var joinTable = _catalog.GetTable(join.TableName);
+                if (scopeTables.Any(t => string.Equals(t.Name, joinTable.Name, StringComparison.OrdinalIgnoreCase)))
+                {
+                    throw new ExecutionException(
+                        $"Table '{joinTable.Name}' is referenced more than once in FROM/JOIN (table aliases are not supported).");
+                }
+
+                scopeTables.Add(joinTable);
+                var condition = BindCondition(join.Condition, new BindScope(scopeTables), "ON");
+                boundJoins.Add(new BoundJoin(joinTable, condition));
+            }
+        }
+
+        var scope = new BindScope(scopeTables);
+
         BoundExpression? boundWhere = stmt.WhereClause is not null
-            ? BindCondition(stmt.WhereClause, table, "WHERE")
+            ? BindCondition(stmt.WhereClause, scope, "WHERE")
             : null;
 
         var boundColumns = new List<BoundSelectColumn>();
@@ -200,24 +224,38 @@ public sealed class Binder
             switch (item)
             {
                 case StarSelectItem star:
-                    if (star.TableName is not null &&
-                        !string.Equals(star.TableName, table.Name, StringComparison.OrdinalIgnoreCase))
+                    bool starMatched = false;
+                    int columnOffset = 0;
+
+                    foreach (var scopeTable in scope.Tables)
+                    {
+                        bool include = star.TableName is null ||
+                            string.Equals(star.TableName, scopeTable.Name, StringComparison.OrdinalIgnoreCase);
+
+                        if (include)
+                        {
+                            starMatched = true;
+                            for (int i = 0; i < scopeTable.Schema.Count; i++)
+                            {
+                                var col = scopeTable.Schema[i];
+                                var colExpr = new BoundColumnExpression(columnOffset + i, col.Name, col.Type);
+                                boundColumns.Add(new BoundSelectColumn(col.Name, colExpr));
+                                outputDefs.Add(col);
+                            }
+                        }
+
+                        columnOffset += scopeTable.Schema.Count;
+                    }
+
+                    if (!starMatched)
                     {
                         throw new ExecutionException(
                             $"Unknown table qualifier '{star.TableName}' in '{star.TableName}.*'.");
                     }
-
-                    for (int i = 0; i < table.Schema.Count; i++)
-                    {
-                        var col = table.Schema[i];
-                        var colExpr = new BoundColumnExpression(i, col.Name, col.Type);
-                        boundColumns.Add(new BoundSelectColumn(col.Name, colExpr));
-                        outputDefs.Add(col);
-                    }
                     break;
 
                 case ExpressionSelectItem exprItem:
-                    var boundExpr = BindExpression(exprItem.Expression, table);
+                    var boundExpr = BindExpression(exprItem.Expression, scope);
                     string outputName = ResolveSelectOutputName(exprItem, boundExpr, boundColumns.Count);
 
                     if (!string.IsNullOrWhiteSpace(exprItem.Alias))
@@ -235,7 +273,7 @@ public sealed class Binder
 
                     bool isNullable = boundExpr switch
                     {
-                        BoundColumnExpression bc => table.Schema[bc.ColumnIndex].IsNullable,
+                        BoundColumnExpression bc => scope.GetColumn(bc.ColumnIndex).IsNullable,
                         BoundLiteralExpression bl => bl.Value.IsNull,
                         BoundIsNullExpression => false,
                         _ => true
@@ -274,7 +312,7 @@ public sealed class Binder
                 }
                 else
                 {
-                    orderExpr = BindExpression(orderItem.Expression, table);
+                    orderExpr = BindExpression(orderItem.Expression, scope);
                 }
 
                 boundOrderBy.Add(new BoundOrderByItem(orderExpr, orderItem.IsDescending));
@@ -283,6 +321,7 @@ public sealed class Binder
 
         return new BoundSelectStatement(
             table,
+            boundJoins,
             boundColumns,
             outputSchema,
             boundWhere,
@@ -302,6 +341,7 @@ public sealed class Binder
 
         var assignedColumns = new HashSet<int>();
         var boundAssignments = new List<BoundAssignment>(stmt.Assignments.Count);
+        var scope = new BindScope([table]);
 
         foreach (var assignment in stmt.Assignments)
         {
@@ -313,14 +353,14 @@ public sealed class Binder
             }
 
             var targetCol = table.Schema[colIndex];
-            var boundValue = BindExpression(assignment.Value, table);
+            var boundValue = BindExpression(assignment.Value, scope);
             var coercedValue = CoerceForColumn(boundValue, targetCol);
 
             boundAssignments.Add(new BoundAssignment(colIndex, targetCol.Name, coercedValue));
         }
 
         BoundExpression? boundWhere = stmt.WhereClause is not null
-            ? BindCondition(stmt.WhereClause, table, "WHERE")
+            ? BindCondition(stmt.WhereClause, scope, "WHERE")
             : null;
 
         return new BoundUpdateStatement(table, boundAssignments, boundWhere);
@@ -329,17 +369,18 @@ public sealed class Binder
     private BoundDeleteStatement BindDelete(DeleteStatement stmt)
     {
         var table = _catalog.GetTable(stmt.TableName);
+        var scope = new BindScope([table]);
 
         BoundExpression? boundWhere = stmt.WhereClause is not null
-            ? BindCondition(stmt.WhereClause, table, "WHERE")
+            ? BindCondition(stmt.WhereClause, scope, "WHERE")
             : null;
 
         return new BoundDeleteStatement(table, boundWhere);
     }
 
-    private BoundExpression BindCondition(ExpressionNode expr, TableMetadata table, string clauseName)
+    private BoundExpression BindCondition(ExpressionNode expr, BindScope scope, string clauseName)
     {
-        var bound = BindExpression(expr, table);
+        var bound = BindExpression(expr, scope);
         if (bound.ResultType is not null && bound.ResultType != DataType.Boolean)
         {
             throw new ExecutionException(
@@ -349,15 +390,15 @@ public sealed class Binder
         return bound;
     }
 
-    private BoundExpression BindExpression(ExpressionNode expr, TableMetadata? table)
+    private BoundExpression BindExpression(ExpressionNode expr, BindScope? scope)
     {
         return expr switch
         {
             LiteralExpression literal => BindLiteral(literal),
-            ColumnReferenceExpression colRef => BindColumnReference(colRef, table),
-            UnaryExpression unary => BindUnary(unary, table),
-            BinaryExpression binary => BindBinary(binary, table),
-            IsNullExpression isNull => new BoundIsNullExpression(BindExpression(isNull.Operand, table), isNull.IsNegated),
+            ColumnReferenceExpression colRef => BindColumnReference(colRef, scope),
+            UnaryExpression unary => BindUnary(unary, scope),
+            BinaryExpression binary => BindBinary(binary, scope),
+            IsNullExpression isNull => new BoundIsNullExpression(BindExpression(isNull.Operand, scope), isNull.IsNegated),
             _ => throw new ExecutionException($"Unsupported expression type: {expr.GetType().Name}.")
         };
     }
@@ -395,26 +436,19 @@ public sealed class Binder
         return new BoundLiteralExpression(value);
     }
 
-    private static BoundColumnExpression BindColumnReference(ColumnReferenceExpression colRef, TableMetadata? table)
+    private static BoundColumnExpression BindColumnReference(ColumnReferenceExpression colRef, BindScope? scope)
     {
-        if (table is null)
+        if (scope is null)
         {
             throw new ExecutionException($"Column '{colRef.ColumnName}' cannot be referenced in this context.");
         }
 
-        if (colRef.TableName is not null &&
-            !string.Equals(colRef.TableName, table.Name, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ExecutionException(
-                $"Unknown table qualifier '{colRef.TableName}' in column reference '{colRef.TableName}.{colRef.ColumnName}'.");
-        }
-
-        int colIndex = table.Schema.GetColumnIndex(colRef.ColumnName);
-        var col = table.Schema[colIndex];
+        int colIndex = scope.ResolveColumn(colRef.TableName, colRef.ColumnName);
+        var col = scope.GetColumn(colIndex);
         return new BoundColumnExpression(colIndex, col.Name, col.Type);
     }
 
-    private BoundExpression BindUnary(UnaryExpression unary, TableMetadata? table)
+    private BoundExpression BindUnary(UnaryExpression unary, BindScope? scope)
     {
         // Коректна обробка -2147483648 (int.MinValue), якщо парсер зберіг 2147483648 як long
         if (unary.Operator == UnaryOperator.Negate &&
@@ -424,7 +458,7 @@ public sealed class Binder
             return new BoundLiteralExpression(DataValue.FromInt32(int.MinValue));
         }
 
-        var operand = BindExpression(unary.Operand, table);
+        var operand = BindExpression(unary.Operand, scope);
 
         switch (unary.Operator)
         {
@@ -452,10 +486,10 @@ public sealed class Binder
         }
     }
 
-    private BoundExpression BindBinary(BinaryExpression binary, TableMetadata? table)
+    private BoundExpression BindBinary(BinaryExpression binary, BindScope? scope)
     {
-        var left = BindExpression(binary.Left, table);
-        var right = BindExpression(binary.Right, table);
+        var left = BindExpression(binary.Left, scope);
+        var right = BindExpression(binary.Right, scope);
 
         switch (binary.Operator)
         {
@@ -610,4 +644,54 @@ public sealed class Binder
         type is null or DataType.Int32 or DataType.Double;
 
     private static string FormatType(DataType? type) => type?.ToString() ?? "NULL";
+
+    /// <summary>
+    /// Область видимості колонок для біндингу виразів: одна таблиця (імена без префікса)
+    /// або кілька таблиць після JOIN (внутрішня схема з префіксами "table.column").
+    /// Індекси колонок завжди відповідають порядку "головна таблиця, потім JOIN-таблиці".
+    /// </summary>
+    private sealed class BindScope
+    {
+        private readonly TableMetadata[] _tables;
+        private readonly ColumnDef[] _columns;
+        private readonly Schema _lookupSchema;
+        private readonly bool _isJoin;
+
+        public BindScope(IReadOnlyList<TableMetadata> tables)
+        {
+            _tables = [.. tables];
+            _isJoin = _tables.Length > 1;
+            _columns = _tables.SelectMany(t => t.Schema.Columns).ToArray();
+            _lookupSchema = _isJoin
+                ? _tables.Select(t => t.Schema.WithTablePrefix(t.Name)).Aggregate((acc, next) => acc.Combine(next))
+                : _tables[0].Schema;
+        }
+
+        public IReadOnlyList<TableMetadata> Tables => _tables;
+
+        /// <summary>Оригінальне визначення колонки (без префікса таблиці) за її індексом.</summary>
+        public ColumnDef GetColumn(int index) => _columns[index];
+
+        public int ResolveColumn(string? tableName, string columnName)
+        {
+            if (tableName is null)
+            {
+                return _lookupSchema.GetColumnIndex(columnName);
+            }
+
+            var owner = _tables.FirstOrDefault(t =>
+                string.Equals(t.Name, tableName, StringComparison.OrdinalIgnoreCase));
+
+            if (owner is null)
+            {
+                throw new ExecutionException(
+                    $"Unknown table qualifier '{tableName}' in column reference '{tableName}.{columnName}'.");
+            }
+
+            return _isJoin
+                ? _lookupSchema.GetColumnIndex($"{owner.Name}.{columnName}")
+                : _lookupSchema.GetColumnIndex(columnName);
+        }
+    }
 }
+ 
