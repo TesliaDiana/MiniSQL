@@ -1,3 +1,4 @@
+using System.Globalization;
 using MiniSQL.Core.Exceptions;
 
 namespace MiniSQL.Core.Common;
@@ -5,27 +6,37 @@ namespace MiniSQL.Core.Common;
 public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
 {
     private readonly int _intValue;
+    private readonly double _doubleValue;
+    private readonly bool _boolValue;
     private readonly string? _stringValue;
 
     public DataType? Type { get; }
     public bool IsNull => Type is null;
 
-    private DataValue(DataType type, int intValue, string? stringValue)
+    private DataValue(DataType type, int intValue, double doubleValue, bool boolValue, string? stringValue)
     {
         Type = type;
         _intValue = intValue;
+        _doubleValue = doubleValue;
+        _boolValue = boolValue;
         _stringValue = stringValue;
     }
 
     public static DataValue Null => default;
 
-    public static DataValue FromInt32(int value) => new(DataType.Int32, value, null);
+    public static DataValue FromInt32(int value) => new(DataType.Int32, value, 0d, false, null);
 
     public static DataValue FromString(string? value) =>
-        value is null ? Null : new(DataType.String, 0, value);
+        value is null ? Null : new(DataType.String, 0, 0d, false, value);
+
+    public static DataValue FromBoolean(bool value) => new(DataType.Boolean, 0, 0d, value, null);
+
+    public static DataValue FromDouble(double value) => new(DataType.Double, 0, value, false, null);
 
     public static implicit operator DataValue(int value) => FromInt32(value);
     public static implicit operator DataValue(string? value) => FromString(value);
+    public static implicit operator DataValue(bool value) => FromBoolean(value);
+    public static implicit operator DataValue(double value) => FromDouble(value);
 
     public int AsInt32 => Type == DataType.Int32
         ? _intValue
@@ -34,6 +45,14 @@ public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
     public string AsString => Type == DataType.String
         ? _stringValue!
         : throw new ExecutionException($"Expected String value, but got {Type?.ToString() ?? "NULL"}.");
+
+    public bool AsBoolean => Type == DataType.Boolean
+        ? _boolValue
+        : throw new ExecutionException($"Expected Boolean value, but got {Type?.ToString() ?? "NULL"}.");
+
+    public double AsDouble => Type == DataType.Double
+        ? _doubleValue
+        : throw new ExecutionException($"Expected Double value, but got {Type?.ToString() ?? "NULL"}.");
 
     public bool Equals(DataValue other)
     {
@@ -47,6 +66,8 @@ public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
             null => true,
             DataType.Int32 => _intValue == other._intValue,
             DataType.String => string.Equals(_stringValue, other._stringValue, StringComparison.Ordinal),
+            DataType.Boolean => _boolValue == other._boolValue,
+            DataType.Double => _doubleValue.Equals(other._doubleValue),
             _ => false
         };
     }
@@ -58,6 +79,8 @@ public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
         null => 0,
         DataType.Int32 => HashCode.Combine(DataType.Int32, _intValue),
         DataType.String => HashCode.Combine(DataType.String, _stringValue),
+        DataType.Boolean => HashCode.Combine(DataType.Boolean, _boolValue),
+        DataType.Double => HashCode.Combine(DataType.Double, _doubleValue),
         _ => 0
     };
 
@@ -76,6 +99,8 @@ public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
         {
             DataType.Int32 => _intValue.CompareTo(other._intValue),
             DataType.String => string.CompareOrdinal(_stringValue, other._stringValue),
+            DataType.Boolean => _boolValue.CompareTo(other._boolValue),
+            DataType.Double => _doubleValue.CompareTo(other._doubleValue),
             _ => throw new ExecutionException($"Unsupported data type: {Type}.")
         };
     }
@@ -86,8 +111,10 @@ public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
     public override string ToString() => Type switch
     {
         null => "NULL",
-        DataType.Int32 => _intValue.ToString(),
+        DataType.Int32 => _intValue.ToString(CultureInfo.InvariantCulture),
         DataType.String => $"'{_stringValue}'",
+        DataType.Boolean => _boolValue ? "TRUE" : "FALSE",
+        DataType.Double => _doubleValue.ToString("G", CultureInfo.InvariantCulture),
         _ => "UNKNOWN"
     };
 }
