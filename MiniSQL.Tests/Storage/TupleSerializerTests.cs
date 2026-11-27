@@ -79,4 +79,92 @@ public class TupleSerializerTests
         Action invalidUtf8 = () => TupleSerializer.Deserialize(badUtf8, schema);
         invalidUtf8.Should().Throw<CorruptedPageException>().WithMessage("*UTF-8*");
     }
+
+    [Fact]
+    public void SerializeDeserialize_AllSupportedTypes_RoundTripsCorrectly()
+    {
+        var schema = new Schema(
+        [
+            new ColumnDef("id", DataType.Int32, IsNullable: false),
+            new ColumnDef("price", DataType.Double, IsNullable: false),
+            new ColumnDef("is_active", DataType.Boolean, IsNullable: false),
+            new ColumnDef("is_archived", DataType.Boolean, IsNullable: false),
+            new ColumnDef("title", DataType.String, IsNullable: true)
+        ]);
+
+        var tuple = new Tuple(
+        [
+            DataValue.FromInt32(42),
+            DataValue.FromDouble(-12345.6789),
+            DataValue.FromBoolean(true),
+            DataValue.FromBoolean(false),
+            DataValue.FromString("MiniSQL")
+        ]);
+
+        int size = TupleSerializer.CalculateSerializedSize(tuple, schema);
+        // 1 byte NullBitmap + 4 (Int32) + 8 (Double) + 1 (Bool) + 1 (Bool) + 2 + 7 (String) = 24 bytes
+        Assert.Equal(24, size);
+
+        byte[] buffer = new byte[size];
+        int written = TupleSerializer.Serialize(tuple, schema, buffer);
+        Assert.Equal(size, written);
+
+        var restored = TupleSerializer.Deserialize(buffer, schema);
+
+        Assert.Equal(42, restored[0].AsInt32);
+        Assert.Equal(-12345.6789, restored[1].AsDouble);
+        Assert.True(restored[2].AsBoolean);
+        Assert.False(restored[3].AsBoolean);
+        Assert.Equal("MiniSQL", restored[4].AsString);
+    }
+
+    [Fact]
+    public void SerializeDeserialize_NullableDoubleAndBoolean_PreservesNulls()
+    {
+        var schema = new Schema(
+        [
+            new ColumnDef("score", DataType.Double, IsNullable: true),
+            new ColumnDef("flag", DataType.Boolean, IsNullable: true)
+        ]);
+
+        var tuple = new Tuple([DataValue.Null, DataValue.Null]);
+
+        int size = TupleSerializer.CalculateSerializedSize(tuple, schema);
+        Assert.Equal(1, size); // лише NullBitmap
+
+        byte[] buffer = new byte[size];
+        TupleSerializer.Serialize(tuple, schema, buffer);
+
+        var restored = TupleSerializer.Deserialize(buffer, schema);
+
+        Assert.True(restored[0].IsNull);
+        Assert.True(restored[1].IsNull);
+    }
+
+    [Fact]
+    public void Deserialize_CorruptedBooleanByte_ThrowsCorruptedPageException()
+    {
+        var schema = new Schema([new ColumnDef("flag", DataType.Boolean, IsNullable: false)]);
+        byte[] corrupted = [0x00, 0x02]; // NullBitmap = 0, Boolean byte = 2 (невалідне значення)
+
+        Assert.Throws<CorruptedPageException>(() => TupleSerializer.Deserialize(corrupted, schema));
+    }
+
+    [Fact]
+    public void Deserialize_TruncatedDouble_ThrowsCorruptedPageException()
+    {
+        var schema = new Schema([new ColumnDef("value", DataType.Double, IsNullable: false)]);
+        byte[] truncated = [0x00, 0x01, 0x02, 0x03, 0x04]; // лише 4 байти замість 8
+
+        Assert.Throws<CorruptedPageException>(() => TupleSerializer.Deserialize(truncated, schema));
+    }
+
+    [Fact]
+    public void Deserialize_TruncatedBoolean_ThrowsCorruptedPageException()
+    {
+        var schema = new Schema([new ColumnDef("flag", DataType.Boolean, IsNullable: false)]);
+        byte[] truncated = [0x00]; // є NullBitmap, але немає байта значення
+
+        Assert.Throws<CorruptedPageException>(() => TupleSerializer.Deserialize(truncated, schema));
+    }
 }

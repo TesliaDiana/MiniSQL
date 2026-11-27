@@ -30,6 +30,8 @@ public static class TupleSerializer
             size += schema[i].Type switch
             {
                 DataType.Int32 => sizeof(int),
+                DataType.Double => sizeof(double),
+                DataType.Boolean => sizeof(byte),
                 DataType.String => sizeof(ushort) + GetValidatedUtf8ByteCount(value.AsString),
                 _ => throw new ExecutionException($"Unsupported column type: {schema[i].Type}.")
             };
@@ -67,6 +69,15 @@ public static class TupleSerializer
                 case DataType.Int32:
                     BinaryPrimitives.WriteInt32LittleEndian(destination[offset..], value.AsInt32);
                     offset += sizeof(int);
+                    break;
+
+                case DataType.Double:
+                    BinaryPrimitives.WriteDoubleLittleEndian(destination[offset..], value.AsDouble);
+                    offset += sizeof(double);
+                    break;
+
+                case DataType.Boolean:
+                    destination[offset++] = value.AsBoolean ? (byte)1 : (byte)0;
                     break;
 
                 case DataType.String:
@@ -128,6 +139,35 @@ public static class TupleSerializer
                     int intVal = BinaryPrimitives.ReadInt32LittleEndian(source.Slice(offset, sizeof(int)));
                     offset += sizeof(int);
                     values[i] = DataValue.FromInt32(intVal);
+                    break;
+
+                case DataType.Double:
+                    if (offset + sizeof(double) > source.Length)
+                    {
+                        throw new CorruptedPageException(
+                            $"Corrupted tuple: unexpected end of data while reading Double column '{schema[i].Name}'.");
+                    }
+
+                    double doubleVal = BinaryPrimitives.ReadDoubleLittleEndian(source.Slice(offset, sizeof(double)));
+                    offset += sizeof(double);
+                    values[i] = DataValue.FromDouble(doubleVal);
+                    break;
+
+                case DataType.Boolean:
+                    if (offset + sizeof(byte) > source.Length)
+                    {
+                        throw new CorruptedPageException(
+                            $"Corrupted tuple: unexpected end of data while reading Boolean column '{schema[i].Name}'.");
+                    }
+
+                    byte boolByte = source[offset++];
+                    if (boolByte > 1)
+                    {
+                        throw new CorruptedPageException(
+                            $"Corrupted tuple: invalid Boolean byte (0x{boolByte:X2}) in column '{schema[i].Name}'.");
+                    }
+
+                    values[i] = DataValue.FromBoolean(boolByte == 1);
                     break;
 
                 case DataType.String:
