@@ -1,0 +1,180 @@
+using MiniSQL.Core.Binding;
+using MiniSQL.Core.Exceptions;
+using MiniSQL.Core.Execution;
+using MiniSQL.Core.Parsing;
+using MiniSQL.Core.Parsing.Ast;
+using MiniSQL.Core.Storage;
+
+namespace MiniSQL.Core.Engine;
+
+/// <summary>
+/// Публічний фасад рушія: SQL-рядок -> Lexer -> Parser -> Binder -> виконання -> QueryResult.
+/// Рушій однопотоковий: не викликай його методи одночасно з різних потоків.
+/// </summary>
+public sealed class DatabaseEngine : IDisposable
+{
+    public const int DefaultPoolSize = 64;
+
+    private readonly DiskStorageManager _disk;
+    private readonly BufferPoolManager _pool;
+    private readonly CatalogManager _catalog;
+    private readonly Binder _binder;
+    private readonly SelectPlanner _selectPlanner;
+    private readonly CreateTableExecutor _createTable;
+    private readonly DropTableExecutor _dropTable;
+    private readonly InsertExecutor _insert;
+    private readonly UpdateExecutor _update;
+    private readonly DeleteExecutor _delete;
+    private bool _disposed;
+
+    private DatabaseEngine(DiskStorageManager disk, BufferPoolManager pool, CatalogManager catalog)
+    {
+        _disk = disk;
+        _pool = pool;
+        _catalog = catalog;
+        _binder = new Binder(catalog);
+        _selectPlanner = new SelectPlanner(catalog);
+        _createTable = new CreateTableExecutor(catalog);
+        _dropTable = new DropTableExecutor(catalog);
+        _insert = new InsertExecutor(catalog);
+        _update = new UpdateExecutor(catalog);
+        _delete = new DeleteExecutor(catalog);
+    }
+
+    /// <summary>
+    /// Відкриває існуючий файл БД або створює новий (порожній файл ініціалізується каталогом на Page 0).
+    /// </summary>
+    public static DatabaseEngine Open(string filePath, int poolSize = DefaultPoolSize)
+    {
+        var disk = new DiskStorageManager(filePath);
+        BufferPoolManager? pool = null;
+
+        try
+        {
+            pool = new BufferPoolManager(disk, poolSize);
+            var catalog = disk.PageCount == 0
+                ? CatalogManager.CreateNew(pool)
+                : CatalogManager.LoadExisting(pool);
+
+            return new DatabaseEngine(disk, pool, catalog);
+        }
+        catch
+        {
+            // Якщо відкриття не вдалося, звільняємо файл, щоб його можна було видалити чи виправити
+            pool?.Dispose();
+            disk.Dispose();
+            throw;
+        }
+    }
+
+    public IReadOnlyCollection<TableMetadata> GetTables()
+    {
+        ThrowIfDisposed();
+        return _catalog.GetAllTables();
+    }
+
+    /// <summary>Виконує рівно одну SQL-інструкцію.</summary>
+    public QueryResult Query(string sql)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(sql);
+
+        return ExecuteStatement(Parser.Parse(sql));
+    }
+
+    /// <summary>
+    /// Виконує скрипт із кількох інструкцій через ';'. Спочатку розбирається весь скрипт,
+    /// тому синтаксична помилка не залишає наполовину виконаного скрипта.
+    /// </summary>
+    public IReadOnlyList<QueryResult> ExecuteScript(string sql)
+    {
+        ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(sql);
+
+        var statements = Parser.ParseAll(sql);
+        var results = new List<QueryResult>(statements.Count);
+
+        foreach (var statement in statements)
+        {
+            results.Add(ExecuteStatement(statement));
+        }
+
+        return results;
+    }
+
+    /// <summary>Скидає всі змінені сторінки на диск, не закриваючи БД.</summary>
+    public void Flush()
+    {
+        ThrowIfDisposed();
+        _pool.FlushAllPages();
+    }
+
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
+
+        try
+        {
+            _pool.Dispose(); // скидає брудні сторінки на диск
+        }
+        finally
+        {
+            _disk.Dispose();
+        }
+    }
+
+    private QueryResult ExecuteStatement(StatementNode statement)
+    {
+        // Binder викликається саме тут, після виконання попередніх інструкцій скрипта,
+        // тому CREATE TABLE та INSERT в одному скрипті працюють
+        var bound = _binder.Bind(statement);
+
+        switch (bound)
+        {
+            case BoundCreateTableStatement createStmt:
+                _createTable.Execute(createStmt);
+                return QueryResult.ForCommand(0, $"Table '{createStmt.TableName}' created.");
+
+            case BoundDropTableStatement dropStmt:
+                _dropTable.Execute(dropStmt);
+                return QueryResult.ForCommand(0, $"Table '{dropStmt.TableName}' dropped.");
+
+            case BoundInsertStatement insertStmt:
+            {
+                int inserted = _insert.Execute(insertStmt);
+                return QueryResult.ForCommand(inserted, $"{inserted} row(s) inserted.");
+            }
+
+            case BoundUpdateStatement updateStmt:
+            {
+                int updated = _update.Execute(updateStmt);
+                return QueryResult.ForCommand(updated, $"{updated} row(s) updated.");
+            }
+
+            case BoundDeleteStatement deleteStmt:
+            {
+                int deleted = _delete.Execute(deleteStmt);
+                return QueryResult.ForCommand(deleted, $"{deleted} row(s) deleted.");
+            }
+
+            case BoundSelectStatement selectStmt:
+            {
+                var rows = _selectPlanner.Build(selectStmt).ReadAll();
+                return QueryResult.ForQuery(selectStmt.OutputSchema, rows);
+            }
+
+            default:
+                throw new ExecutionException($"Unsupported statement: {bound.GetType().Name}.");
+        }
+    }
+
+    private void ThrowIfDisposed()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+    }
+}
