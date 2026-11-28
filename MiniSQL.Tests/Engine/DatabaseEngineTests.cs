@@ -149,6 +149,20 @@ public sealed class DatabaseEngineTests : IDisposable
         db.GetTables().Should().BeEmpty();
     }
 
+    [Fact]
+    public void ExecuteScript_WithCallback_ShouldDeliverResultsBeforeLaterRuntimeError()
+    {
+        using var db = OpenDb();
+        var delivered = new List<QueryResult>();
+
+        Action act = () => db.ExecuteScript(
+            "CREATE TABLE a (id INT); INSERT INTO a VALUES (1); SELECT * FROM ghost;", delivered.Add);
+
+        act.Should().Throw<ExecutionException>().WithMessage("*does not exist*");
+        delivered.Should().HaveCount(2);
+        db.Query("SELECT * FROM a").Rows.Should().Equal(T(1));
+    }
+
     // ---------- Помилки ----------
 
     [Fact]

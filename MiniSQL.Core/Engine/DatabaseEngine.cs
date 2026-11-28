@@ -88,18 +88,25 @@ public sealed class DatabaseEngine : IDisposable
     /// </summary>
     public IReadOnlyList<QueryResult> ExecuteScript(string sql)
     {
+        var results = new List<QueryResult>();
+        ExecuteScript(sql, results.Add);
+        return results;
+    }
+
+    /// <summary>
+    /// Те саме, що ExecuteScript(sql), але результат кожної інструкції передається в onResult одразу
+    /// після її виконання. Якщо пізніша інструкція впаде, результати попередніх уже доставлені.
+    /// </summary>
+    public void ExecuteScript(string sql, Action<QueryResult> onResult)
+    {
         ThrowIfDisposed();
         ArgumentNullException.ThrowIfNull(sql);
+        ArgumentNullException.ThrowIfNull(onResult);
 
-        var statements = Parser.ParseAll(sql);
-        var results = new List<QueryResult>(statements.Count);
-
-        foreach (var statement in statements)
+        foreach (var statement in Parser.ParseAll(sql))
         {
-            results.Add(ExecuteStatement(statement));
+            onResult(ExecuteStatement(statement));
         }
-
-        return results;
     }
 
     /// <summary>Скидає всі змінені сторінки на диск, не закриваючи БД.</summary>
