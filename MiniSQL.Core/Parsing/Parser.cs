@@ -482,36 +482,53 @@ public sealed class Parser
     /// </summary>
     private ExpressionNode ParseBindingPower(int minBp)
     {
-        var left = ParsePrefix();
+        // Кожен оператор у ланцюжку (a + b + c ...) робить ліве піддерево на рівень глибшим.
+        // Рахуємо їх разом із вкладеністю: інакше "1+1+1+..." на 100 000 членів дав би дерево,
+        // на якому Binder та ExpressionEvaluator вичерпали б стек (StackOverflow неможливо перехопити).
+        int chainLength = 0;
 
-        while (true)
+        try
         {
-            // IS [NOT] NULL — постфіксний оператор із пріоритетом порівняння
-            if (Current.Type == TokenType.Is)
+            var left = ParsePrefix();
+
+            while (true)
             {
-                if (BpComparison < minBp)
+                // IS [NOT] NULL — постфіксний оператор із пріоритетом порівняння
+                if (Current.Type == TokenType.Is)
+                {
+                    if (BpComparison < minBp)
+                    {
+                        break;
+                    }
+
+                    Advance();
+                    bool isNegated = Match(TokenType.Not);
+                    Expect(TokenType.Null, "Expected 'NULL' after 'IS'.");
+
+                    chainLength++;
+                    EnterNesting();
+                    left = new IsNullExpression(left, isNegated);
+                    continue;
+                }
+
+                if (!TryGetInfix(Current.Type, out var op, out int bp) || bp < minBp)
                 {
                     break;
                 }
 
                 Advance();
-                bool isNegated = Match(TokenType.Not);
-                Expect(TokenType.Null, "Expected 'NULL' after 'IS'.");
-                left = new IsNullExpression(left, isNegated);
-                continue;
+                chainLength++;
+                EnterNesting();
+                var right = ParseBindingPower(bp + 1); // +1 дає ліву асоціативність
+                left = new BinaryExpression(left, op, right);
             }
 
-            if (!TryGetInfix(Current.Type, out var op, out int bp) || bp < minBp)
-            {
-                break;
-            }
-
-            Advance();
-            var right = ParseBindingPower(bp + 1); // +1 дає ліву асоціативність
-            left = new BinaryExpression(left, op, right);
+            return left;
         }
-
-        return left;
+        finally
+        {
+            _expressionDepth -= chainLength;
+        }
     }
 
     private ExpressionNode ParsePrefix()

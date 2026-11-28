@@ -308,4 +308,40 @@ public sealed class ParserTests
         Action act = () => Parser.Parse(sql);
         act.Should().Throw<SqlSyntaxException>().WithMessage($"*{expectedMessage}*");
     }
+
+    [Theory]
+    [InlineData(" + 1")]    // арифметичний ланцюжок
+    [InlineData(" OR a")]   // логічний ланцюжок
+    [InlineData(" = a")]    // ланцюжок порівнянь
+    [InlineData(" IS NULL")] // постфіксний ланцюжок
+    public void Parse_ExcessiveOperatorChain_ShouldThrowSqlSyntaxException(string link)
+    {
+        string sql = "SELECT a" + string.Concat(Enumerable.Repeat(link, 20000)) + " FROM t";
+
+        Action act = () => Parser.Parse(sql);
+        act.Should().Throw<SqlSyntaxException>().WithMessage("*maximum depth*");
+    }
+
+    [Fact]
+    public void Parse_ModerateOperatorChain_ShouldStillParse()
+    {
+        string sql = "SELECT a" + string.Concat(Enumerable.Repeat(" + 1", 100)) + " FROM t";
+
+        Action act = () => Parser.Parse(sql);
+        act.Should().NotThrow();
+    }
+
+    [Fact]
+    public void Parse_ChainsInsideNestedParentheses_ShouldCountTowardsTotalDepth()
+    {
+        // 20 рівнів дужок по 100 операторів у кожному: глибина дерева ~2000, хоча кожна частина окремо мала б пройти
+        string expr = "a";
+        for (int level = 0; level < 20; level++)
+        {
+            expr = "(" + string.Concat(Enumerable.Repeat("a + ", 100)) + expr + ")";
+        }
+
+        Action act = () => Parser.Parse("SELECT " + expr + " FROM t");
+        act.Should().Throw<SqlSyntaxException>().WithMessage("*maximum depth*");
+    }
 }
