@@ -1,0 +1,145 @@
+using FluentAssertions;
+using MiniSQL.CLI;
+using MiniSQL.Core.Engine;
+using Xunit;
+
+namespace MiniSQL.Tests.Cli;
+
+public sealed class ReplTests : IDisposable
+{
+    private readonly string _dbPath = Path.Combine(
+        Path.GetTempPath(), $"minisql_repl_{Guid.NewGuid():N}.db");
+
+    private string RunRepl(string input, bool interactive = false)
+    {
+        using var db = DatabaseEngine.Open(_dbPath);
+        var output = new StringWriter();
+
+        new Repl(db, new StringReader(input), output, interactive).Run();
+
+        return output.ToString().Replace("\r\n", "\n");
+    }
+
+    private static string Lines(params string[] lines) => string.Join("\n", lines) + "\n";
+
+    [Fact]
+    public void Run_ShouldExecuteMultiLineStatementsAndPrintFormattedTable()
+    {
+        string input =
+            "CREATE TABLE t (id INT NOT NULL, name TEXT);\n" +
+            "INSERT INTO t VALUES (1, 'Ann'),\n" +
+            "  (2, 'Bob');\n" +
+            "SELECT * FROM t ORDER BY id;\n";
+
+        RunRepl(input).Should().Be(Lines(
+            "Table 't' created.",
+            "2 row(s) inserted.",
+            "+----+------+",
+            "| id | name |",
+            "+----+------+",
+            "|  1 | Ann  |",
+            "|  2 | Bob  |",
+            "+----+------+",
+            "(2 rows)"));
+    }
+
+    [Fact]
+    public void Run_OnSqlError_ShouldPrintErrorAndContinueWithNextStatement()
+    {
+        string output = RunRepl("SELEC * FROM t;\nCREATE TABLE ok (id INT);\n");
+
+        output.Should().Contain("Error: Unexpected token 'SELEC'");
+        output.Should().Contain("Table 'ok' created.");
+    }
+
+    [Fact]
+    public void Run_ScriptOnOneLine_ShouldPrintResultsOfSuccessfulStatementsBeforeError()
+    {
+        string output = RunRepl("CREATE TABLE a (id INT); INSERT INTO a VALUES (1); SELECT * FROM ghost;\n");
+
+        output.Should().Be(Lines(
+            "Table 'a' created.",
+            "1 row(s) inserted.",
+            "Error: Table 'ghost' does not exist."));
+    }
+
+    [Fact]
+    public void Run_DotCommands_ShouldListTablesShowSchemaAndStopAtExit()
+    {
+        string input = string.Join("\n",
+            ".tables",
+            "CREATE TABLE zeta (id INT);",
+            "CREATE TABLE alpha (id INT NOT NULL, label TEXT, price DOUBLE, ok BOOL);",
+            ".tables",
+            ".schema alpha",
+            ".schema nope",
+            ".foo",
+            ".exit",
+            "CREATE TABLE never (id INT);") + "\n";
+
+        RunRepl(input).Should().Be(Lines(
+            "(no tables)",
+            "Table 'zeta' created.",
+            "Table 'alpha' created.",
+            "alpha",
+            "zeta",
+            "CREATE TABLE alpha (id INT NOT NULL, label TEXT, price DOUBLE, ok BOOL);",
+            "Table 'nope' does not exist.",
+            "Unknown command '.foo'. Type .help for a list of commands."));
+    }
+
+    [Fact]
+    public void Run_Help_ShouldListAvailableCommands()
+    {
+        string output = RunRepl(".help\n");
+
+        output.Should().Contain(".tables").And.Contain(".schema").And.Contain(".exit");
+    }
+
+    [Fact]
+    public void Run_ShouldIgnoreBlankLinesBetweenStatements()
+    {
+        RunRepl("\n\n   \nCREATE TABLE t (id INT);\n\n").Should().Be(Lines("Table 't' created."));
+    }
+
+    [Fact]
+    public void Run_LastStatementWithoutSemicolonAtEndOfInput_ShouldStillBeExecuted()
+    {
+        RunRepl("CREATE TABLE e (id INT)").Should().Be(Lines("Table 'e' created."));
+    }
+
+    [Fact]
+    public void Run_InInteractiveMode_ShouldShowPromptsAndContinuationPrompts()
+    {
+        string output = RunRepl("CREATE TABLE t\n(id INT);\n.exit\n", interactive: true);
+
+        output.Should().Contain(Repl.Prompt);
+        output.Should().Contain(Repl.ContinuationPrompt);
+        output.Should().Contain("Table 't' created.");
+    }
+
+    [Theory]
+    [InlineData("SELECT * FROM t;", true)]
+    [InlineData("SELECT * FROM t;   ", true)]
+    [InlineData(";", true)]
+    [InlineData("SELECT * FROM t", false)]
+    [InlineData("", false)]
+    [InlineData("INSERT INTO t VALUES (';')", false)]
+    [InlineData("INSERT INTO t VALUES ('a'';", false)]
+    [InlineData("SELECT 1 -- done;", false)]
+    [InlineData("SELECT * FROM t; -- done", true)]
+    [InlineData("SELECT /* ; */ 1", false)]
+    [InlineData("SELECT /* unterminated;", false)]
+    public void IsStatementComplete_ShouldIgnoreSemicolonsInsideStringsAndComments(string text, bool expected)
+    {
+        Repl.IsStatementComplete(text).Should().Be(expected);
+    }
+
+    public void Dispose()
+    {
+        if (File.Exists(_dbPath))
+        {
+            File.Delete(_dbPath);
+        }
+    }
+}

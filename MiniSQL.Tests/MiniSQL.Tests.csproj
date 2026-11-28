@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MiniSQL.Core\MiniSQL.Core.csproj" />
+    <ProjectReference Include="..\MiniSQL.CLI\MiniSQL.CLI.csproj" />
   </ItemGroup>
 
 </Project>
