@@ -96,6 +96,14 @@ public sealed class ReplTests : IDisposable
         output.Should().Contain(".tables").And.Contain(".schema").And.Contain(".exit");
     }
 
+    [Theory]
+    [InlineData("exit")]
+    [InlineData("QUIT;")]
+    public void Run_BareExitOrQuit_ShouldStopWithoutExecutingFurtherInput(string command)
+    {
+        RunRepl(command + "\nCREATE TABLE never (id INT);\n").Should().BeEmpty();
+    }
+
     [Fact]
     public void Run_ShouldIgnoreBlankLinesBetweenStatements()
     {

@@ -67,6 +67,13 @@ public sealed class Repl
                     continue;
                 }
 
+                string bare = trimmed.TrimEnd(';').Trim();
+                if (bare.Equals("exit", StringComparison.OrdinalIgnoreCase) ||
+                    bare.Equals("quit", StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
                 if (trimmed[0] == '.')
                 {
                     if (!HandleDotCommand(trimmed))
