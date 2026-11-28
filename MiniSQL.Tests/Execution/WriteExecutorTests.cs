@@ -1,0 +1,236 @@
+using FluentAssertions;
+using MiniSQL.Core.Binding;
+using MiniSQL.Core.Common;
+using MiniSQL.Core.Exceptions;
+using MiniSQL.Core.Execution;
+using MiniSQL.Core.Parsing;
+using MiniSQL.Core.Storage;
+using Xunit;
+
+namespace MiniSQL.Tests.Execution;
+
+public sealed class WriteExecutorTests : IDisposable
+{
+    private readonly string _dbPath = Path.Combine(
+        Path.GetTempPath(), $"minisql_write_{Guid.NewGuid():N}.db");
+
+    private readonly DiskStorageManager _disk;
+    private readonly BufferPoolManager _pool;
+    private readonly CatalogManager _catalog;
+    private readonly Binder _binder;
+    private readonly SelectPlanner _planner;
+    private readonly CreateTableExecutor _create;
+    private readonly DropTableExecutor _drop;
+    private readonly InsertExecutor _insert;
+    private readonly UpdateExecutor _update;
+    private readonly DeleteExecutor _delete;
+
+    public WriteExecutorTests()
+    {
+        _disk = new DiskStorageManager(_dbPath);
+        _pool = new BufferPoolManager(_disk, poolSize: 8);
+        _catalog = CatalogManager.CreateNew(_pool);
+        _binder = new Binder(_catalog);
+        _planner = new SelectPlanner(_catalog);
+        _create = new CreateTableExecutor(_catalog);
+        _drop = new DropTableExecutor(_catalog);
+        _insert = new InsertExecutor(_catalog);
+        _update = new UpdateExecutor(_catalog);
+        _delete = new DeleteExecutor(_catalog);
+    }
+
+    private static Tuple T(params DataValue[] values) => new(values);
+
+    /// <summary>Виконує DDL/DML і повертає кількість зачеплених рядків (0 для DDL).</summary>
+    private int Exec(string sql)
+    {
+        switch (_binder.Bind(Parser.Parse(sql)))
+        {
+            case BoundCreateTableStatement create:
+                _create.Execute(create);
+                return 0;
+            case BoundDropTableStatement drop:
+                _drop.Execute(drop);
+                return 0;
+            case BoundInsertStatement insert:
+                return _insert.Execute(insert);
+            case BoundUpdateStatement update:
+                return _update.Execute(update);
+            case BoundDeleteStatement delete:
+                return _delete.Execute(delete);
+            default:
+                throw new InvalidOperationException($"Not a write statement: {sql}");
+        }
+    }
+
+    private List<Tuple> Select(string sql)
+    {
+        var bound = Assert.IsType<BoundSelectStatement>(_binder.Bind(Parser.Parse(sql)));
+        return _planner.Build(bound).ReadAll();
+    }
+
+    // ---------- CREATE / DROP ----------
+
+    [Fact]
+    public void CreateAndDropTable_ShouldRegisterAndRemoveTableInCatalog()
+    {
+        Exec("CREATE TABLE d (id INT)");
+        _catalog.TableExists("d").Should().BeTrue();
+        Select("SELECT * FROM d").Should().BeEmpty();
+
+        Exec("DROP TABLE d");
+        _catalog.TableExists("d").Should().BeFalse();
+    }
+
+    // ---------- INSERT ----------
+
+    [Fact]
+    public void Insert_ShouldEvaluateNegativeLiteralsAndWidenIntToDouble()
+    {
+        Exec("CREATE TABLE m (a INT, b DOUBLE)");
+
+        Exec("INSERT INTO m VALUES (-5, 3), (NULL, -2.5)").Should().Be(2);
+
+        Select("SELECT a, b FROM m").Should().Equal(
+            T(-5, 3.0),
+            T(DataValue.Null, -2.5));
+    }
+
+    [Fact]
+    public void Insert_WithColumnListInDifferentOrder_ShouldAlignValuesAndFillMissingWithNull()
+    {
+        Exec("CREATE TABLE u (id INT NOT NULL, name TEXT, age INT)");
+
+        Exec("INSERT INTO u (name, id) VALUES ('Ann', 1)");
+
+        Select("SELECT * FROM u").Should().Equal(T(1, "Ann", DataValue.Null));
+    }
+
+    [Fact]
+    public void Insert_WhenSecondRowFailsEvaluation_ShouldInsertNothing()
+    {
+        Exec("CREATE TABLE a (id INT NOT NULL)");
+
+        Action act = () => Exec("INSERT INTO a VALUES (1), (2147483647 + 1)");
+
+        act.Should().Throw<ExecutionException>().WithMessage("*overflow*");
+        Select("SELECT * FROM a").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Insert_WhenExpressionEvaluatesToNullForNotNullColumn_ShouldThrowAndInsertNothing()
+    {
+        Exec("CREATE TABLE a (id INT NOT NULL)");
+
+        Action act = () => Exec("INSERT INTO a VALUES (5), (1 + NULL)");
+
+        act.Should().Throw<ExecutionException>().WithMessage("*cannot be NULL*");
+        Select("SELECT * FROM a").Should().BeEmpty();
+    }
+
+    // ---------- UPDATE ----------
+
+    [Fact]
+    public void Update_ShouldReturnAffectedCountAndPropagateNulls()
+    {
+        Exec("CREATE TABLE t (id INT NOT NULL, v INT)");
+        Exec("INSERT INTO t VALUES (1, 10), (2, 20), (3, 30), (4, NULL), (5, 50)");
+
+        Exec("UPDATE t SET v = v + 1 WHERE id > 2").Should().Be(3);
+
+        Select("SELECT id, v FROM t ORDER BY id").Should().Equal(
+            T(1, 10),
+            T(2, 20),
+            T(3, 31),
+            T(4, DataValue.Null),
+            T(5, 51));
+    }
+
+    [Fact]
+    public void Update_ShouldEvaluateAllAssignmentsAgainstOldRowValues()
+    {
+        Exec("CREATE TABLE sw (a INT, b INT)");
+        Exec("INSERT INTO sw VALUES (1, 2)");
+
+        Exec("UPDATE sw SET a = b, b = a");
+
+        Select("SELECT * FROM sw").Should().Equal(T(2, 1));
+    }
+
+    [Fact]
+    public void Update_WhenAnyRowFailsEvaluation_ShouldLeaveTableUntouched()
+    {
+        Exec("CREATE TABLE o (id INT NOT NULL, v INT)");
+        Exec("INSERT INTO o VALUES (1, 1), (2, 2), (3, 2000000000)");
+
+        Action act = () => Exec("UPDATE o SET v = v * 2");
+
+        act.Should().Throw<ExecutionException>().WithMessage("*overflow*");
+        Select("SELECT v FROM o ORDER BY id").Should().Equal(T(1), T(2), T(2000000000));
+    }
+
+    [Fact]
+    public void Update_WhenRowsGrowAndRelocateToNewPages_ShouldUpdateEachRowExactlyOnce()
+    {
+        // Регресія для Halloween problem: рядки ~1500 байт переїжджають у хвіст таблиці під час UPDATE
+        Exec("CREATE TABLE h (id INT NOT NULL, s VARCHAR NOT NULL)");
+        for (int i = 1; i <= 30; i++)
+        {
+            Exec($"INSERT INTO h VALUES ({i}, 'x')");
+        }
+
+        string longText = new('z', 1500);
+        Exec($"UPDATE h SET id = id + 100, s = '{longText}'").Should().Be(30);
+
+        var expected = Enumerable.Range(101, 30).Select(i => T(i)).ToArray();
+        Select("SELECT id FROM h ORDER BY id").Should().Equal(expected);
+        Select("SELECT * FROM h").Should().HaveCount(30);
+    }
+
+    // ---------- DELETE ----------
+
+    [Fact]
+    public void Delete_WithWhere_ShouldRemoveOnlyMatchingRows()
+    {
+        Exec("CREATE TABLE t (id INT NOT NULL, v INT)");
+        Exec("INSERT INTO t VALUES (1, 10), (2, NULL), (3, 30), (4, NULL)");
+
+        Exec("DELETE FROM t WHERE v IS NULL").Should().Be(2);
+
+        Select("SELECT id FROM t ORDER BY id").Should().Equal(T(1), T(3));
+    }
+
+    [Fact]
+    public void Delete_WithoutWhere_ShouldEmptyTableAndAllowReinsertion()
+    {
+        Exec("CREATE TABLE t (id INT NOT NULL)");
+        Exec("INSERT INTO t VALUES (1), (2), (3)");
+
+        Exec("DELETE FROM t").Should().Be(3);
+        Select("SELECT * FROM t").Should().BeEmpty();
+
+        Exec("INSERT INTO t VALUES (9)");
+        Select("SELECT * FROM t").Should().Equal(T(9));
+    }
+
+    [Fact]
+    public void Delete_WhenNothingMatches_ShouldReturnZero()
+    {
+        Exec("CREATE TABLE t (id INT NOT NULL)");
+        Exec("INSERT INTO t VALUES (1)");
+
+        Exec("DELETE FROM t WHERE id > 100").Should().Be(0);
+        Select("SELECT * FROM t").Should().HaveCount(1);
+    }
+
+    public void Dispose()
+    {
+        _pool.Dispose();
+        _disk.Dispose();
+
+        if (File.Exists(_dbPath))
+        {
+            File.Delete(_dbPath);
+        }
+    }
+}
