@@ -294,6 +294,10 @@ public sealed class CatalogManager
         for (int t = 0; t < tableCount; t++)
         {
             string tableName = ReadString(source, ref offset, endOffset, "table name");
+            if (string.IsNullOrWhiteSpace(tableName))
+            {
+                throw new CorruptedPageException("Corrupted Page 0: table name is blank.");
+            }
             EnsureReadable(offset, sizeof(uint) + sizeof(ushort), endOffset, "table metadata");
 
             uint firstPageId = BinaryPrimitives.ReadUInt32LittleEndian(source[offset..]);

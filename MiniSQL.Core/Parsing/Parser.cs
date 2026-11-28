@@ -606,6 +606,12 @@ public sealed class Parser
                     throw SyntaxError($"Invalid floating-point literal '{token.Lexeme}'.", token);
                 }
 
+                // .NET повертає Infinity для надто великих чисел замість помилки
+                if (double.IsInfinity(floatVal))
+                {
+                    throw SyntaxError("Floating-point literal is out of range.", token);
+                }
+
                 return new LiteralExpression(LiteralKind.Float, floatVal);
 
             case TokenType.StringLiteral:

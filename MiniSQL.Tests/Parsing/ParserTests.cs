@@ -344,4 +344,13 @@ public sealed class ParserTests
         Action act = () => Parser.Parse("SELECT " + expr + " FROM t");
         act.Should().Throw<SqlSyntaxException>().WithMessage("*maximum depth*");
     }
+
+    [Fact]
+    public void Parse_FloatLiteralThatOverflowsToInfinity_ShouldThrowSqlSyntaxException()
+    {
+        string sql = "SELECT " + new string('9', 400) + ".5 FROM t";
+
+        Action act = () => Parser.Parse(sql);
+        act.Should().Throw<SqlSyntaxException>().WithMessage("*out of range*");
+    }
 }

@@ -151,4 +151,12 @@ public sealed class LexerTests
             TokenType.Identifier,
             TokenType.EndOfFile);
     }
+
+    [Fact]
+    public void Tokenize_NonAsciiDigit_ShouldBeRejectedAsUnexpectedCharacter()
+    {
+        Action act = () => new Lexer("SELECT \u0663").Tokenize();
+
+        act.Should().Throw<SqlSyntaxException>().WithMessage("*Unexpected character*");
+    }
 }

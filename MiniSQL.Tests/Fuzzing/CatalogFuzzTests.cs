@@ -105,4 +105,25 @@ public class CatalogFuzzTests
             act.Should().Throw<CorruptedPageException>();
         }
     }
+
+    [Theory]
+    [InlineData("users")] // назва таблиці
+    [InlineData("email")] // назва колонки
+    public void LoadExisting_WithBlankIdentifier_ShouldThrowCorruptedPageException(string identifier)
+    {
+        byte[] page = BuildValidCatalogPage();
+        byte[] needle = System.Text.Encoding.ASCII.GetBytes(identifier);
+
+        int position = page.AsSpan().IndexOf((ReadOnlySpan<byte>)needle);
+        position.Should().BeGreaterThan(0);
+
+        // Назва тієї ж довжини, але з самих пробілів
+        page.AsSpan(position, needle.Length).Fill((byte)' ');
+
+        var disk = InMemoryDiskManager.FromPages(page);
+        using var pool = new BufferPoolManager(disk, poolSize: 2);
+
+        Action act = () => CatalogManager.LoadExisting(pool);
+        act.Should().Throw<CorruptedPageException>();
+    }
 }

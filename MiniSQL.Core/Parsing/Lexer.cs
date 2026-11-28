@@ -182,7 +182,7 @@ public sealed class Lexer
             return ReadStringLiteral(startLine, startCol);
         }
 
-        if (char.IsDigit(ch))
+        if (IsAsciiDigit(ch))
         {
             return ReadNumberLiteral(startLine, startCol);
         }
@@ -259,20 +259,23 @@ public sealed class Lexer
         throw new SqlSyntaxException("Unterminated string literal.", startLine, startCol);
     }
 
+    // char.IsDigit повертає true і для арабських, деванагарі та інших Unicode-цифр, які парсер чисел не розуміє
+    private static bool IsAsciiDigit(char ch) => ch is >= '0' and <= '9';
+
     private Token ReadNumberLiteral(int startLine, int startCol)
     {
         int startPos = _position;
-        while (!IsAtEnd && char.IsDigit(Current))
+        while (!IsAtEnd && IsAsciiDigit(Current))
         {
             Advance();
         }
 
         bool isFloat = false;
-        if (!IsAtEnd && Current == '.' && char.IsDigit(PeekNext()))
+        if (!IsAtEnd && Current == '.' && IsAsciiDigit(PeekNext()))
         {
             isFloat = true;
             Advance(); // Споживаємо крапку
-            while (!IsAtEnd && char.IsDigit(Current))
+            while (!IsAtEnd && IsAsciiDigit(Current))
             {
                 Advance();
             }
