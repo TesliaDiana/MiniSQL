@@ -11,6 +11,9 @@ public sealed class TableHeap
 {
     private readonly BufferPoolManager _bufferPool;
 
+    // Остання сторінка, на яку вдало вставляли рядок: наступна вставка починається з неї, а не з FirstPageId
+    private uint _tailPageHint = EngineConstants.InvalidPageId;
+
     public uint FirstPageId { get; }
     public Schema Schema { get; }
 
@@ -215,7 +218,9 @@ public sealed class TableHeap
 
     private RecordId InsertSerializedTuple(ReadOnlySpan<byte> serialized)
     {
-        uint currentPageId = FirstPageId;
+        // Починаємо з останньої відомої сторінки з вільним місцем, а не з початку ланцюжка.
+        // Рух уперед по NextPageId дійде до справжнього хвоста, навіть якщо інший екземпляр додав сторінки.
+        uint currentPageId = _tailPageHint != EngineConstants.InvalidPageId ? _tailPageHint : FirstPageId;
         var visitedPages = new HashSet<uint>();
 
         while (true)
@@ -236,6 +241,7 @@ public sealed class TableHeap
                 if (page.TryInsertTuple(serialized, out ushort slotId))
                 {
                     isDirty = true;
+                    _tailPageHint = currentPageId;
                     return new RecordId(currentPageId, slotId);
                 }
 
@@ -289,6 +295,7 @@ public sealed class TableHeap
                 _bufferPool.UnpinPage(currentPageId, tailDirty);
             }
 
+            _tailPageHint = newPageId;
             return new RecordId(newPageId, newSlotId);
         }
     }

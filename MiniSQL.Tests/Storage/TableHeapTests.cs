@@ -110,6 +110,32 @@ public sealed class TableHeapTests : IDisposable
         heap.Scan().Should().HaveCount(2);
     }
 
+    [Fact]
+    public void InsertTuple_ShouldNotRewalkWholePageChain_WhenTailPageIsKnown()
+    {
+        using var disk = new DiskStorageManager(_tempDbPath);
+        using var pool = new BufferPoolManager(disk, poolSize: 4);
+        var schema = CreateUsersSchema();
+
+        uint firstPageId = TableHeap.CreateFirstPage(pool);
+        var heap = new TableHeap(pool, firstPageId, schema);
+
+        // Кортеж ~1010 байт: 4 на сторінку, тож 40 рядків займуть 10 заповнених сторінок
+        string padding = new('x', 1000);
+        for (int i = 0; i < 40; i++)
+        {
+            heap.InsertTuple(new Tuple([i, "u", padding]));
+        }
+
+        pool.ResetStatistics();
+
+        // Цей рядок (~110 байт) не влазить у жодну з 10 сторінок: стара реалізація зробила б 10+ звернень до пулу
+        heap.InsertTuple(new Tuple([999, "u", new string('y', 100)]));
+
+        (pool.CacheHits + pool.CacheMisses).Should().BeLessThanOrEqualTo(3);
+        heap.Scan().Should().HaveCount(41);
+    }
+
     public void Dispose()
     {
         if (File.Exists(_tempDbPath))
