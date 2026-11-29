@@ -224,6 +224,7 @@ public class ParserFuzzTests
     }
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void Fuzzing_HostileHugeAndDeeplyNestedInputs_ShouldNeverCrash()
     {
         string[] hostile =

@@ -5,8 +5,6 @@ internal sealed class LruReplacer
     private readonly LinkedList<uint> _lruList = new();
     private readonly Dictionary<uint, LinkedListNode<uint>> _nodes = new();
 
-    public int Count => _nodes.Count;
-
     /// <summary>
     /// Позначає сторінку як доступну для витіснення (PinCount == 0) та ставить її в кінець черги (MRU).
     /// </summary>

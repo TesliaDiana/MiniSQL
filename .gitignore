@@ -18,3 +18,8 @@ coverage*.json
 
 # Тимчасові файли баз даних, створені під час локальних запусків
 *.db
+
+TestResults/
+coverage-report/
+StrykerOutput/
+survivors.txt

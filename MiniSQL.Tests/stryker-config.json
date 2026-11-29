@@ -1,0 +1,17 @@
+{
+  "stryker-config": {
+    "project": "MiniSQL.Core.csproj",
+    "reporters": ["progress", "html", "json", "cleartext"],
+    "mutate": [
+      "**/*.cs",
+      "!**/Exceptions/*.cs"
+    ],
+    "ignore-mutations": ["string"],
+    "test-case-filter": "Category!=Slow",
+    "thresholds": {
+      "high": 90,
+      "low": 85,
+      "break": 0
+    }
+  }
+}

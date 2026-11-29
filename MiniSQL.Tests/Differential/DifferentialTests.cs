@@ -17,6 +17,7 @@ public class DifferentialTests
     // ---------- Головний тест ----------
 
     [Fact]
+    [Trait("Category", "Slow")]
     public void RandomScenarios_ShouldProduceSameResultsAsSqlite()
     {
         for (int seed = 1; seed <= ScenarioCount; seed++)

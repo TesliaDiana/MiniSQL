@@ -9,6 +9,7 @@ using Xunit;
 
 namespace MiniSQL.Tests.Fuzzing;
 
+[Trait("Category", "Slow")]
 public sealed class EngineFuzzTests : IDisposable
 {
     private readonly string _dbPath = Path.Combine(
