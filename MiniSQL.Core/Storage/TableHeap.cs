@@ -221,11 +221,11 @@ public sealed class TableHeap
         // Починаємо з останньої відомої сторінки з вільним місцем, а не з початку ланцюжка.
         // Рух уперед по NextPageId дійде до справжнього хвоста, навіть якщо інший екземпляр додав сторінки.
         uint currentPageId = _tailPageHint != EngineConstants.InvalidPageId ? _tailPageHint : FirstPageId;
-        var visitedPages = new HashSet<uint>();
+        HashSet<uint>? visitedPages = null; // створюється лише тоді, коли доводиться переходити на наступну сторінку
 
         while (true)
         {
-            if (!visitedPages.Add(currentPageId))
+            if (visitedPages is not null && visitedPages.Contains(currentPageId))
             {
                 throw new CorruptedPageException(
                     $"Circular page chain detected during insert at page {currentPageId}.");
@@ -254,6 +254,7 @@ public sealed class TableHeap
 
             if (nextPageId != EngineConstants.InvalidPageId)
             {
+                (visitedPages ??= new HashSet<uint>()).Add(currentPageId);
                 currentPageId = nextPageId;
                 continue;
             }

@@ -322,6 +322,30 @@ public class StorageMutationTests
     }
 
     [Fact]
+    public void Heap_Insert_OnCircularPageChain_ShouldThrowCorruptedPage()
+    {
+        using var pool = new BufferPoolManager(new SpyDisk(), poolSize: 4);
+        var heap = new TableHeap(pool, TableHeap.CreateFirstPage(pool), StringSchema);
+
+        // По 1503 байти: два рядки на сторінку, тож чотири рядки заповнюють дві сторінки
+        string big = new('x', 1500);
+        var rids = Enumerable.Range(0, 4).Select(_ => heap.InsertTuple(Text(big))).ToList();
+        uint second = rids[3].PageId;
+        second.Should().NotBe(heap.FirstPageId);
+
+        var frame = pool.FetchPage(second);
+        var page = SlottedPage.Load(frame.Data);
+        page.NextPageId = heap.FirstPageId; // замикаємо ланцюжок: друга сторінка веде на першу
+        pool.UnpinPage(second, isDirty: true);
+
+        // Новий екземпляр не знає про хвіст і починає з першої сторінки
+        var fresh = new TableHeap(pool, heap.FirstPageId, StringSchema);
+        Action act = () => fresh.InsertTuple(Text(big));
+
+        act.Should().Throw<CorruptedPageException>().WithMessage("*Circular page chain detected during insert*");
+    }
+
+    [Fact]
     public void Heap_UpdateInPlace_ShouldMarkPageDirty()
     {
         using var pool = new BufferPoolManager(new SpyDisk(), poolSize: 4);
