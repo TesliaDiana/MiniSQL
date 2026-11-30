@@ -23,3 +23,4 @@ TestResults/
 coverage-report/
 StrykerOutput/
 survivors.txt
+BenchmarkDotNet.Artifacts/
