@@ -1,17 +1,20 @@
 using MiniSQL.Core.Binding;
+using MiniSQL.Core.Common;
 
 namespace MiniSQL.Core.Execution;
 
 /// <summary>
 /// INNER JOIN методом вкладених циклів: для кожного рядка зовнішнього оператора
-/// внутрішній оператор проходиться заново (Reset). Умова обчислюється над об'єднаним рядком
-/// "зовнішній + внутрішній". Якщо умови немає (null), результат є декартовим добутком.
+/// внутрішній оператор проходиться заново (Reset). Умова обчислюється над "вікном" на два рядки
+/// (без створення Tuple), а об'єднаний кортеж "зовнішній + внутрішній" будується лише при збігу.
+/// Якщо умови немає (null), результат є декартовим добутком.
 /// </summary>
 public sealed class NestedLoopJoinOperator : IPhysicalOperator
 {
     private readonly IPhysicalOperator _outer;
     private readonly IPhysicalOperator _inner;
     private readonly BoundExpression? _condition;
+    private readonly JoinedRow _joinedRow = new();
 
     private Tuple? _outerTuple;
     private bool _outerStarted;
@@ -52,10 +55,15 @@ public sealed class NestedLoopJoinOperator : IPhysicalOperator
                 continue;
             }
 
-            var merged = Tuple.Concat(_outerTuple, innerTuple);
-            if (_condition is null || ExpressionEvaluator.EvaluatePredicate(_condition, merged.Values))
+            if (_condition is null)
             {
-                return merged;
+                return Tuple.Concat(_outerTuple, innerTuple);
+            }
+
+            _joinedRow.Set(_outerTuple.Values, innerTuple.Values);
+            if (ExpressionEvaluator.EvaluatePredicate(_condition, _joinedRow))
+            {
+                return Tuple.Concat(_outerTuple, innerTuple);
             }
         }
 
@@ -74,5 +82,33 @@ public sealed class NestedLoopJoinOperator : IPhysicalOperator
         _inner.Reset();
         _outerTuple = null;
         _outerStarted = false;
+    }
+
+    /// <summary>Об'єднаний рядок "ліва частина + права частина" без копіювання значень.</summary>
+    private sealed class JoinedRow : IReadOnlyList<DataValue>
+    {
+        private IReadOnlyList<DataValue> _left = Array.Empty<DataValue>();
+        private IReadOnlyList<DataValue> _right = Array.Empty<DataValue>();
+
+        public void Set(IReadOnlyList<DataValue> left, IReadOnlyList<DataValue> right)
+        {
+            _left = left;
+            _right = right;
+        }
+
+        public int Count => _left.Count + _right.Count;
+
+        public DataValue this[int index] =>
+            index < _left.Count ? _left[index] : _right[index - _left.Count];
+
+        public IEnumerator<DataValue> GetEnumerator()
+        {
+            for (int i = 0; i < Count; i++)
+            {
+                yield return this[i];
+            }
+        }
+
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }
 }

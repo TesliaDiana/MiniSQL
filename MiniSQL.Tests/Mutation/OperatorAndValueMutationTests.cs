@@ -36,6 +36,31 @@ public class OperatorAndValueMutationTests
     }
 
     [Fact]
+    public void Join_ConditionMayReferenceFirstAndLastColumnOfInnerSide()
+    {
+        // Об'єднаний рядок: [outer.0, outer.1, inner.0, inner.1]; перша колонка правої частини має індекс 2
+        var firstInnerColumn = new BoundBinaryExpression(
+            new BoundColumnExpression(0, "o", DataType.Int32),
+            BinaryOperator.Equal,
+            new BoundColumnExpression(2, "i", DataType.Int32),
+            DataType.Boolean);
+
+        var lastInnerColumn = new BoundBinaryExpression(
+            new BoundColumnExpression(3, "w", DataType.Int32),
+            BinaryOperator.Equal,
+            new BoundLiteralExpression(20),
+            DataType.Boolean);
+
+        var byFirst = new NestedLoopJoinOperator(
+            Rows(T(1, "x"), T(2, "y")), Rows(T(2, 20), T(1, 10)), firstInnerColumn).ReadAll();
+        var byLast = new NestedLoopJoinOperator(
+            Rows(T(1, "x"), T(2, "y")), Rows(T(2, 20), T(1, 10)), lastInnerColumn).ReadAll();
+
+        byFirst.Should().Equal(T(1, "x", 1, 10), T(2, "y", 2, 20));
+        byLast.Should().Equal(T(1, "x", 2, 20), T(2, "y", 2, 20));
+    }
+
+    [Fact]
     public void Sort_ShouldCloseItsChild()
     {
         var child = Rows(T(2), T(1));
