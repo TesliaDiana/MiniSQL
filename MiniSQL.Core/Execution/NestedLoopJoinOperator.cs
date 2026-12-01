@@ -101,13 +101,7 @@ public sealed class NestedLoopJoinOperator : IPhysicalOperator
         public DataValue this[int index] =>
             index < _left.Count ? _left[index] : _right[index - _left.Count];
 
-        public IEnumerator<DataValue> GetEnumerator()
-        {
-            for (int i = 0; i < Count; i++)
-            {
-                yield return this[i];
-            }
-        }
+        public IEnumerator<DataValue> GetEnumerator() => _left.Concat(_right).GetEnumerator();
 
         System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
     }

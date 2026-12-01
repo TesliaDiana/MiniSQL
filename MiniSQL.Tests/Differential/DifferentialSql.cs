@@ -63,15 +63,16 @@ internal static class DifferentialSql
 
     private static string RandomOf(Random rng, string[] items) => items[rng.Next(items.Length)];
 
+    private static readonly string[] TextAlphabet =
+        ["a", "b", "c", "A", "B", "C", "1", "2", " ", "''", "Ж", "я", "\uFF71", "\uFFFD", "\U0001F600"];
+
     private static string RandomText(Random rng)
     {
-        const string alphabet = "abcABC12 'Жя";
         var sb = new StringBuilder();
 
         for (int i = rng.Next(0, 7); i > 0; i--)
         {
-            char ch = alphabet[rng.Next(alphabet.Length)];
-            sb.Append(ch == '\'' ? "''" : ch.ToString());
+            sb.Append(TextAlphabet[rng.Next(TextAlphabet.Length)]);
         }
 
         return sb.ToString();

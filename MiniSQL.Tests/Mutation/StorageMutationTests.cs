@@ -466,4 +466,23 @@ public class StorageMutationTests
 
         NullBitmap.IsNull(bitmap, 3).Should().BeTrue();
     }
+
+    [Fact]
+    public void Catalog_OpenTableHeap_ShouldKeepTailHintBetweenStatements()
+    {
+        using var pool = new BufferPoolManager(new InMemoryDiskManager(), poolSize: 8);
+        var catalog = CatalogManager.CreateNew(pool);
+        catalog.CreateTable("t", StringSchema);
+
+        // По ~1500 байт: два рядки на сторінку, тож 20 рядків займають ~10 сторінок
+        for (int i = 0; i < 20; i++)
+        {
+            catalog.OpenTableHeap("t").InsertTuple(Text(new string('x', 1500)));
+        }
+
+        pool.ResetStatistics();
+        catalog.OpenTableHeap("t").InsertTuple(Text(new string('x', 1500)));
+
+        (pool.CacheHits + pool.CacheMisses).Should().BeLessThanOrEqualTo(3);
+    }
 }

@@ -81,6 +81,15 @@ public class ValueSemanticsTests
         asDouble.Should().Throw<ExecutionException>().WithMessage("*Expected Double*Boolean*");
     }
 
+    [Fact]
+    public void DataValue_CompareTo_ShouldOrderStringsByCodePointNotByUtf16Unit()
+    {
+        // U+FF71 < U+1F600 за кодовими точками, хоча в UTF-16 емодзі починається з 0xD83D < 0xFF71
+        DataValue.FromString("\uFF71").CompareTo(DataValue.FromString("\U0001F600")).Should().BeLessThan(0);
+        DataValue.FromString("\U0001F600").CompareTo(DataValue.FromString("\uFF71")).Should().BeGreaterThan(0);
+        DataValue.FromString("ab").CompareTo(DataValue.FromString("abc")).Should().BeLessThan(0);
+    }
+
     // ---------- Tuple ----------
 
     [Fact]

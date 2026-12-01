@@ -87,7 +87,7 @@ internal sealed class DifferentialHarness : IDisposable
                 var mini = RunMini(check);
                 var sqlite = RunSqlite(check);
 
-                if (mini.Failed || sqlite.Failed)
+                if (mini.Failed && sqlite.Failed)
                 {
                     continue; // інструкція вище відхилена обома: таблиці не змінювалися
                 }

@@ -98,11 +98,38 @@ public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
         return Type switch
         {
             DataType.Int32 => _intValue.CompareTo(other._intValue),
-            DataType.String => string.CompareOrdinal(_stringValue, other._stringValue),
+            DataType.String => CompareCodePoints(_stringValue!, other._stringValue!),
             DataType.Boolean => _boolValue.CompareTo(other._boolValue),
             DataType.Double => _doubleValue.CompareTo(other._doubleValue),
             _ => throw new ExecutionException($"Unsupported data type: {Type}.")
         };
+    }
+
+    // Порядок кодових точок Unicode (як у SQLite для UTF-8). UTF-16 дає інший порядок для символів
+    // вище U+FFFF відносно U+E000..U+FFFF: сурогат завжди більший за будь-який небесурогатний символ.
+    private static int CompareCodePoints(string a, string b)
+    {
+        int n = Math.Min(a.Length, b.Length);
+        for (int i = 0; i < n; i++)
+        {
+            char x = a[i];
+            char y = b[i];
+            if (x == y)
+            {
+                continue;
+            }
+
+            bool xIsSurrogate = char.IsSurrogate(x);
+            bool yIsSurrogate = char.IsSurrogate(y);
+            if (xIsSurrogate != yIsSurrogate)
+            {
+                return xIsSurrogate ? 1 : -1;
+            }
+
+            return x.CompareTo(y);
+        }
+
+        return a.Length.CompareTo(b.Length);
     }
 
     public static bool operator ==(DataValue left, DataValue right) => left.Equals(right);

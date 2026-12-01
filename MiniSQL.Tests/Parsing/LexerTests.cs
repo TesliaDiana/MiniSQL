@@ -159,4 +159,15 @@ public sealed class LexerTests
 
         act.Should().Throw<SqlSyntaxException>().WithMessage("*Unexpected character*");
     }
+    
+    [Theory]
+    [InlineData("SELECT 1e2 FROM t")]
+    [InlineData("SELECT 1x FROM t")]
+    [InlineData("SELECT 1_ FROM t")]
+    public void Tokenize_NumberFollowedByLetter_ShouldThrowSqlSyntaxException(string sql)
+    {
+        Action act = () => new Lexer(sql).Tokenize();
+
+        act.Should().Throw<SqlSyntaxException>().WithMessage("*Invalid numeric literal*");
+    }
 }

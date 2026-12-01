@@ -12,12 +12,12 @@ public sealed class TableHeap
     private readonly BufferPoolManager _bufferPool;
 
     // Остання сторінка, на яку вдало вставляли рядок: наступна вставка починається з неї, а не з FirstPageId
-    private uint _tailPageHint = EngineConstants.InvalidPageId;
+    private readonly TailHint _hint;
 
     public uint FirstPageId { get; }
     public Schema Schema { get; }
 
-    public TableHeap(BufferPoolManager bufferPool, uint firstPageId, Schema schema)
+    public TableHeap(BufferPoolManager bufferPool, uint firstPageId, Schema schema, TailHint? hint = null)
     {
         ArgumentNullException.ThrowIfNull(bufferPool);
         ArgumentNullException.ThrowIfNull(schema);
@@ -30,6 +30,7 @@ public sealed class TableHeap
         _bufferPool = bufferPool;
         FirstPageId = firstPageId;
         Schema = schema;
+        _hint = hint ?? new TailHint();
     }
 
     /// <summary>
@@ -220,7 +221,7 @@ public sealed class TableHeap
     {
         // Починаємо з останньої відомої сторінки з вільним місцем, а не з початку ланцюжка.
         // Рух уперед по NextPageId дійде до справжнього хвоста, навіть якщо інший екземпляр додав сторінки.
-        uint currentPageId = _tailPageHint != EngineConstants.InvalidPageId ? _tailPageHint : FirstPageId;
+        uint currentPageId = _hint.PageId != EngineConstants.InvalidPageId ? _hint.PageId : FirstPageId;
         HashSet<uint>? visitedPages = null; // створюється лише тоді, коли доводиться переходити на наступну сторінку
 
         while (true)
@@ -241,7 +242,7 @@ public sealed class TableHeap
                 if (page.TryInsertTuple(serialized, out ushort slotId))
                 {
                     isDirty = true;
-                    _tailPageHint = currentPageId;
+                    _hint.PageId = currentPageId;
                     return new RecordId(currentPageId, slotId);
                 }
 
@@ -296,7 +297,7 @@ public sealed class TableHeap
                 _bufferPool.UnpinPage(currentPageId, tailDirty);
             }
 
-            _tailPageHint = newPageId;
+            _hint.PageId = newPageId;
             return new RecordId(newPageId, newSlotId);
         }
     }

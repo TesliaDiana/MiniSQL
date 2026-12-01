@@ -30,6 +30,9 @@ public sealed class CatalogManager
 
     private readonly BufferPoolManager _bufferPool;
     private readonly Dictionary<string, TableMetadata> _tables = new(StringComparer.OrdinalIgnoreCase);
+    
+    // Ключ: FirstPageId таблиці. Сторінки не перевикористовуються, тож після DROP і CREATE ключ не збігається
+    private readonly Dictionary<uint, TailHint> _tailHints = new();
 
     private CatalogManager(BufferPoolManager bufferPool)
     {
@@ -148,7 +151,16 @@ public sealed class CatalogManager
         }
 
         // Виділяємо реальну першу сторінку таблиці та зберігаємо оновлений Page 0
-        uint firstPageId = TableHeap.CreateFirstPage(_bufferPool);
+        uint firstPageId;
+        try
+        {
+            firstPageId = TableHeap.CreateFirstPage(_bufferPool);
+        }
+        catch
+        {
+            _tables.Remove(tableName);
+            throw;
+        }
         var metadata = new TableMetadata(tableName, firstPageId, schema);
         _tables[tableName] = metadata;
 
@@ -186,7 +198,13 @@ public sealed class CatalogManager
     public TableHeap OpenTableHeap(string tableName)
     {
         var metadata = GetTable(tableName);
-        return new TableHeap(_bufferPool, metadata.FirstPageId, metadata.Schema);
+        if (!_tailHints.TryGetValue(metadata.FirstPageId, out var hint))
+        {
+            hint = new TailHint();
+            _tailHints[metadata.FirstPageId] = hint;
+        }
+
+        return new TableHeap(_bufferPool, metadata.FirstPageId, metadata.Schema, hint);
     }
 
     private void PersistToDisk()
@@ -227,7 +245,13 @@ public sealed class CatalogManager
             BinaryPrimitives.WriteUInt32LittleEndian(destination[offset..], table.FirstPageId);
             offset += sizeof(uint);
 
-            BinaryPrimitives.WriteUInt16LittleEndian(destination[offset..], checked((ushort)table.Schema.Count));
+            if (table.Schema.Count > ushort.MaxValue)
+            {
+                throw new StorageException(
+                    $"Table '{table.Name}' has too many columns ({table.Schema.Count}).");
+            }
+
+            BinaryPrimitives.WriteUInt16LittleEndian(destination[offset..], (ushort)table.Schema.Count);
             offset += sizeof(ushort);
 
             for (int i = 0; i < table.Schema.Count; i++)

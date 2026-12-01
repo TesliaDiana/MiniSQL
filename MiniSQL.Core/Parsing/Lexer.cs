@@ -282,6 +282,14 @@ public sealed class Lexer
         }
 
         string lexeme = _source[startPos.._position];
+
+        if (!IsAtEnd && (char.IsLetterOrDigit(Current) || Current == '_'))
+        {
+            throw new SqlSyntaxException(
+                $"Invalid numeric literal '{lexeme}{Current}': a number cannot be directly followed by a letter.",
+                startLine, startCol);
+        }
+
         return new Token(isFloat ? TokenType.FloatLiteral : TokenType.IntegerLiteral, lexeme, startLine, startCol);
     }
 

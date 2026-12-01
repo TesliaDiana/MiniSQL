@@ -167,4 +167,14 @@ public class TupleSerializerTests
 
         Assert.Throws<CorruptedPageException>(() => TupleSerializer.Deserialize(truncated, schema));
     }
+    [Fact]
+    public void Serialize_Int32_ShouldWriteLittleEndianBytes()
+    {
+        var schema = new Schema([new ColumnDef("id", DataType.Int32, IsNullable: false)]);
+        byte[] buffer = new byte[5];
+
+        TupleSerializer.Serialize(new Tuple([1]), schema, buffer);
+
+        buffer.Should().Equal(new byte[] { 0x00, 0x01, 0x00, 0x00, 0x00 });
+    }
 }

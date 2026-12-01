@@ -186,6 +186,41 @@ public sealed class WriteExecutorTests : IDisposable
         Select("SELECT id FROM h ORDER BY id").Should().Equal(expected);
         Select("SELECT * FROM h").Should().HaveCount(30);
     }
+    
+    [Fact]
+    public void Update_WhenRowMovesToLaterExistingPage_ShouldUpdateItExactlyOnce()
+    {
+        Exec("CREATE TABLE h2 (id INT NOT NULL, n INT NOT NULL, s TEXT NOT NULL)");
+        Exec($"INSERT INTO h2 VALUES (1, 0, '{new string('a', 1500)}')");
+        Exec($"INSERT INTO h2 VALUES (2, 0, '{new string('b', 2400)}')");
+        Exec($"INSERT INTO h2 VALUES (3, 0, '{new string('c', 300)}')"); // на сторінку 1 не влізе, тож іде на сторінку 2
+
+        Exec($"UPDATE h2 SET n = n + 1, s = '{new string('z', 2000)}' WHERE id = 1").Should().Be(1);
+
+        Select("SELECT id, n FROM h2 ORDER BY id").Should().Equal(T(1, 1), T(2, 0), T(3, 0));
+    }
+
+    [Fact]
+    public void Select_OrderByAliasNamedLikeTableColumn_ShouldSortByAlias()
+    {
+        Exec("CREATE TABLE al (a INT, b INT)");
+        Exec("INSERT INTO al VALUES (1, 30), (2, 10), (3, 20)");
+
+        Select("SELECT b AS a FROM al ORDER BY a").Should().Equal(T(10), T(20), T(30));
+    }
+
+    [Fact]
+    public void Select_OrderByColumnPosition_ShouldSortByThatResultColumn()
+    {
+        Exec("CREATE TABLE pos (a INT, b INT)");
+        Exec("INSERT INTO pos VALUES (1, 30), (2, 10), (3, 20)");
+
+        Select("SELECT b FROM pos ORDER BY 1").Should().Equal(T(10), T(20), T(30));
+        Select("SELECT a, b FROM pos ORDER BY 2 DESC").Should().Equal(T(1, 30), T(3, 20), T(2, 10));
+
+        Action outOfRange = () => Select("SELECT b FROM pos ORDER BY 5");
+        outOfRange.Should().Throw<ExecutionException>().WithMessage("*not in select list*");
+    }
 
     // ---------- DELETE ----------
 

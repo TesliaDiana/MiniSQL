@@ -299,8 +299,19 @@ public sealed class Binder
             {
                 BoundExpression orderExpr;
 
+                // ORDER BY <ціле число> це номер колонки результату (SQL-92 і SQLite)
+                if (orderItem.Expression is LiteralExpression { Kind: LiteralKind.Integer, Value: long position })
+                {
+                    if (position < 1 || position > boundColumns.Count)
+                    {
+                        throw new ExecutionException(
+                            $"ORDER BY position {position} is not in select list (1..{boundColumns.Count}).");
+                    }
+
+                    orderExpr = boundColumns[(int)position - 1].Expression;
+                }
                 // Підтримуємо ORDER BY <alias> із SELECT-списку
-                if (orderItem.Expression is ColumnReferenceExpression { TableName: null } colRef &&
+                else if (orderItem.Expression is ColumnReferenceExpression { TableName: null } colRef &&
                     explicitAliases.TryGetValue(colRef.ColumnName, out var matchedAliases))
                 {
                     if (matchedAliases.Count > 1)

@@ -138,6 +138,8 @@ public sealed class ReplTests : IDisposable
     [InlineData("SELECT * FROM t; -- done", true)]
     [InlineData("SELECT /* ; */ 1", false)]
     [InlineData("SELECT /* unterminated;", false)]
+    [InlineData("INSERT INTO t VALUES ('a--b');", true)]
+    [InlineData("SELECT 'a/*b';", true)]
     public void IsStatementComplete_ShouldIgnoreSemicolonsInsideStringsAndComments(string text, bool expected)
     {
         Repl.IsStatementComplete(text).Should().Be(expected);
