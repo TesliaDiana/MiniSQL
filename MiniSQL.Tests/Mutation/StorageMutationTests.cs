@@ -267,6 +267,21 @@ public class StorageMutationTests
         act.Should().Throw<StorageException>().WithMessage(message);
     }
 
+    [Theory]
+    [InlineData(65535, "*Page 0 capacity*")]
+    [InlineData(65536, "*too many columns*")]
+    public void Catalog_ColumnCountAtUInt16Limit_ShouldFailWithMatchingMessage(int columns, string message)
+    {
+        using var pool = new BufferPoolManager(new SpyDisk(), poolSize: 4);
+        var catalog = CatalogManager.CreateNew(pool);
+        var schema = new Schema(Enumerable.Range(0, columns).Select(i => new ColumnDef($"c{i}", DataType.Int32)));
+
+        Action act = () => catalog.CreateTable("t", schema);
+
+        act.Should().Throw<StorageException>().WithMessage(message);
+        catalog.TableExists("t").Should().BeFalse();
+    }
+
     // ---------- TableHeap ----------
 
     [Fact]

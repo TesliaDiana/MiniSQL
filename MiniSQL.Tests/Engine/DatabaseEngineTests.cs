@@ -4,6 +4,7 @@ using MiniSQL.Core.Common;
 using MiniSQL.Core.Engine;
 using MiniSQL.Core.Exceptions;
 using Xunit;
+using MiniSQL.Tests.Mutation;
 
 namespace MiniSQL.Tests.Engine;
 
@@ -232,5 +233,18 @@ public sealed class DatabaseEngineTests : IDisposable
         {
             File.Delete(_dbPath);
         }
+    }
+
+    [Fact]
+    public void Flush_ShouldWriteDirtyPagesToDiskWithoutClosingTheEngine()
+    {
+        var disk = new SpyDisk();
+        using var db = DatabaseEngine.Open(disk, poolSize: 8);
+        db.Query("CREATE TABLE t (id INT)");
+        int writesBefore = disk.WriteCalls;
+
+        db.Flush();
+
+        disk.WriteCalls.Should().BeGreaterThan(writesBefore);
     }
 }

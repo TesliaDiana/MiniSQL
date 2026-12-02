@@ -330,6 +330,26 @@ public sealed class BinderMutationTests : IDisposable
         intLessThanDouble.Right.Should().BeOfType<BoundColumnExpression>();
     }
 
+    [Fact]
+    public void BindComparison_ShouldRejectIntVersusStringAndStringVersusDouble()
+    {
+        Action intText = () => _binder.Bind(
+            SelectWhere(new BinaryExpression(Col("id"), BinaryOperator.Equal, Str("x"))));
+        Action textDouble = () => _binder.Bind(
+            SelectWhere(new BinaryExpression(Col("name"), BinaryOperator.Equal, Dbl(1.5))));
+
+        intText.Should().Throw<ExecutionException>().WithMessage("*Cannot apply operator*Int32 and String*");
+        textDouble.Should().Throw<ExecutionException>().WithMessage("*Cannot apply operator*String and Double*");
+    }
+
+    [Fact]
+    public void Bind_UnknownQualifiedColumnInSingleTable_ShouldNameColumnWithoutTablePrefix()
+    {
+        Action act = () => _binder.Bind(SelectItems(new ColumnReferenceExpression("users", "nope")));
+
+        act.Should().Throw<ExecutionException>().WithMessage("Column 'nope' does not exist*");
+    }
+    
     // ---------- UPDATE ----------
 
     [Fact]

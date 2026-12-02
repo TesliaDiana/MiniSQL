@@ -15,7 +15,7 @@ public sealed class DatabaseEngine : IDisposable
 {
     public const int DefaultPoolSize = 64;
 
-    private readonly DiskStorageManager _disk;
+    private readonly IDiskManager _disk;
     private readonly BufferPoolManager _pool;
     private readonly CatalogManager _catalog;
     private readonly Binder _binder;
@@ -27,7 +27,7 @@ public sealed class DatabaseEngine : IDisposable
     private readonly DeleteExecutor _delete;
     private bool _disposed;
 
-    private DatabaseEngine(DiskStorageManager disk, BufferPoolManager pool, CatalogManager catalog)
+    private DatabaseEngine(IDiskManager disk, BufferPoolManager pool, CatalogManager catalog)
     {
         _disk = disk;
         _pool = pool;
@@ -44,9 +44,11 @@ public sealed class DatabaseEngine : IDisposable
     /// <summary>
     /// Відкриває існуючий файл БД або створює новий (порожній файл ініціалізується каталогом на Page 0).
     /// </summary>
-    public static DatabaseEngine Open(string filePath, int poolSize = DefaultPoolSize)
+    public static DatabaseEngine Open(string filePath, int poolSize = DefaultPoolSize) =>
+        Open(new DiskStorageManager(filePath), poolSize);
+
+    internal static DatabaseEngine Open(IDiskManager disk, int poolSize = DefaultPoolSize)
     {
-        var disk = new DiskStorageManager(filePath);
         BufferPoolManager? pool = null;
 
         try
