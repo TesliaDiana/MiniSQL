@@ -318,8 +318,15 @@ internal static class DifferentialSql
         _ => "FALSE"
     };
 
+    // Довгий рядок лише з ASCII: MiniSQL обмежує рядок 4076 байтами,
+    // а багатобайтові символи в довгих рядках дали б хибну розбіжність
+    private static string LongText(Random rng) =>
+        new string((char)('a' + rng.Next(3)), rng.Next(600, 1600));
+
     private static string NullableText(Random rng) =>
-        rng.Next(8) == 0 ? "NULL" : "'" + RandomText(rng) + "'";
+        rng.Next(8) == 0 ? "NULL"
+        : rng.Next(6) == 0 ? "'" + LongText(rng) + "'"
+        : "'" + RandomText(rng) + "'";
 
     private static string InsertT(Random rng, Ids ids, int rows)
     {
@@ -386,7 +393,9 @@ internal static class DifferentialSql
                 };
 
             default: // name, tag
-                return rng.Next(5) == 0 ? "NULL" : "'" + RandomText(rng) + "'";
+                return rng.Next(5) == 0 ? "NULL"
+                    : rng.Next(6) == 0 ? "'" + LongText(rng) + "'"
+                    : "'" + RandomText(rng) + "'";
         }
     }
 

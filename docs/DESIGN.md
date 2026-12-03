@@ -74,7 +74,7 @@ FROM t
 [[INNER] JOIN t2 ON condition] ...
 [WHERE condition]
 [ORDER BY expr [ASC | DESC], ...]
-[LIMIT n [OFFSET m]]
+[LIMIT n] [OFFSET m]
 
 UPDATE t SET col = expr [, ...] [WHERE condition]
 DELETE FROM t [WHERE condition]
