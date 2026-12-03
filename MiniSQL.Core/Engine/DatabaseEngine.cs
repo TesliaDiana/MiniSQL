@@ -54,9 +54,16 @@ public sealed class DatabaseEngine : IDisposable
         try
         {
             pool = new BufferPoolManager(disk, poolSize);
-            var catalog = disk.PageCount == 0
+            bool isNew = disk.PageCount == 0;
+            var catalog = isNew
                 ? CatalogManager.CreateNew(pool)
                 : CatalogManager.LoadExisting(pool);
+
+            if (isNew)
+            {
+                // Інакше заголовок каталогу лишається лише в пулі, а на диску Page 0 це самі нулі
+                pool.FlushAllPages();
+            }
 
             return new DatabaseEngine(disk, pool, catalog);
         }

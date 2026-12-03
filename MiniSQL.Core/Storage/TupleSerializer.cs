@@ -244,7 +244,16 @@ public static class TupleSerializer
 
     private static int GetValidatedUtf8ByteCount(string text)
     {
-        int byteCount = StrictUtf8.GetByteCount(text);
+        int byteCount;
+        try
+        {
+            byteCount = StrictUtf8.GetByteCount(text);
+        }
+        catch (EncoderFallbackException)
+        {
+            throw new ExecutionException("String contains an unpaired surrogate and cannot be stored as UTF-8.");
+        }
+
         if (byteCount > ushort.MaxValue)
         {
             throw new StorageException($"String length ({byteCount} bytes) exceeds maximum allowed length ({ushort.MaxValue} bytes).");

@@ -323,6 +323,8 @@ public sealed class EngineFuzzTests : IDisposable
             "CREATE TABLE wide (" + string.Join(", ", Enumerable.Range(0, 2000).Select(i => $"c{i} INT")) + ")",
             "INSERT INTO t VALUES (2, '" + new string('z', 70000) + "')",
             "INSERT INTO t VALUES (3, '" + new string('z', 5000) + "')",
+            "INSERT INTO t VALUES (4, '\uD800')",
+            "UPDATE t SET s = '\uD800'",
             "INSERT INTO t VALUES " + string.Join(", ", Enumerable.Range(0, 5000).Select(i => $"({i + 10}, 'bulk')")),
             "SELECT " + string.Join(", ", Enumerable.Repeat("id", 3000)) + " FROM t",
             "SELECT * FROM t LIMIT 99999999999",

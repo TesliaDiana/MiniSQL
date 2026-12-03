@@ -95,11 +95,13 @@ public sealed class Lexer
         {
             if (!IsAtEnd && _source[_position] == '\n')
             {
-                _position++;
+                _column++; // "\r\n" це один перенос: рядок збільшить наступний '\n'
             }
-
-            _line++;
-            _column = 1;
+            else
+            {
+                _line++; // одинокий '\r' теж вважається переносом
+                _column = 1;
+            }
         }
         else if (ch == '\n')
         {

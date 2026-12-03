@@ -160,6 +160,16 @@ public sealed class LexerTests
         act.Should().Throw<SqlSyntaxException>().WithMessage("*Unexpected character*");
     }
     
+    [Fact]
+    public void Tokenize_StringLiteralWithWindowsNewline_ShouldKeepBothCharacters()
+    {
+        var tokens = new Lexer("'a\r\nb' x").Tokenize();
+
+        tokens[0].Lexeme.Should().Be("a\r\nb");
+        tokens[1].Line.Should().Be(2);
+        tokens[1].Column.Should().Be(4);
+    }
+
     [Theory]
     [InlineData("SELECT 1e2 FROM t")]
     [InlineData("SELECT 1x FROM t")]

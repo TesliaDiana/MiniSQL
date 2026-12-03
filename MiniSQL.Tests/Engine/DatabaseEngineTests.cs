@@ -5,6 +5,8 @@ using MiniSQL.Core.Engine;
 using MiniSQL.Core.Exceptions;
 using Xunit;
 using MiniSQL.Tests.Mutation;
+using MiniSQL.Core.Storage;
+using MiniSQL.Tests.Fuzzing;
 
 namespace MiniSQL.Tests.Engine;
 
@@ -235,6 +237,19 @@ public sealed class DatabaseEngineTests : IDisposable
         }
     }
 
+    [Fact]
+    public void Open_OnNewFile_ShouldWriteCatalogHeaderImmediately()
+    {
+        var disk = new InMemoryDiskManager();
+        using var db = DatabaseEngine.Open(disk, poolSize: 4);
+
+        // Другий пул читає лише те, що вже лежить на "диску", без Flush і Dispose першого рушія
+        using var pool = new BufferPoolManager(disk, poolSize: 2);
+        Action act = () => CatalogManager.LoadExisting(pool);
+
+        act.Should().NotThrow();
+    }
+    
     [Fact]
     public void Flush_ShouldWriteDirtyPagesToDiskWithoutClosingTheEngine()
     {

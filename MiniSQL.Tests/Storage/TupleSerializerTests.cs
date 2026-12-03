@@ -167,6 +167,18 @@ public class TupleSerializerTests
 
         Assert.Throws<CorruptedPageException>(() => TupleSerializer.Deserialize(truncated, schema));
     }
+
+    [Fact]
+    public void CalculateSerializedSize_WithUnpairedSurrogate_ShouldThrowExecutionException()
+    {
+        var schema = new Schema([new ColumnDef("s", DataType.String, IsNullable: false)]);
+        var tuple = new Tuple(new DataValue[] { "\uD800" });
+
+        Action act = () => TupleSerializer.CalculateSerializedSize(tuple, schema);
+
+        act.Should().Throw<ExecutionException>().WithMessage("*unpaired surrogate*");
+    }
+
     [Fact]
     public void Serialize_Int32_ShouldWriteLittleEndianBytes()
     {
