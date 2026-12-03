@@ -339,4 +339,32 @@ public class SlottedPageMutationTests
 
         LoadOf(BuildRaw(2, 4000, (4000, 60), (4060, 36))).Should().NotThrow(); // 60 + 36 == 96
     }
+
+    [Fact]
+    public void Insert_ShouldCountPartialTombstoneAsNeitherLiveNorFreeWhenCheckingSpace()
+    {
+        // Слот 0 (4000, 0): "напівтумбстоун", не рахується живим.
+        // Вставка на повну сторінку не має вважати його даними й мусить успішно вміститись.
+        byte[] raw = new byte[PageSize];
+        var page = SlottedPage.Initialize(raw, pageId: 1);
+        Patch(raw, 1, PageSize, (4000, 0));
+
+        page.TryInsertTuple(new byte[SlottedPage.MaxTupleSize - SlottedPage.SlotSize], out _)
+            .Should().BeTrue();
+    }
+
+    [Fact]
+    public void Insert_ShouldIgnoreGarbageInDirectoryBytesBeyondSlotCount()
+    {
+        byte[] raw = new byte[PageSize];
+        var page = SlottedPage.Initialize(raw, pageId: 1);
+        page.TryInsertTuple(new byte[10], out _).Should().BeTrue();
+
+        // Байти слота 1 за межею SlotCount заповнені сміттям: вони не мають вплинути на розрахунок місця
+        BinaryPrimitives.WriteUInt16LittleEndian(raw.AsSpan(SlottedPage.HeaderSize + SlottedPage.SlotSize), 4000);
+        BinaryPrimitives.WriteUInt16LittleEndian(raw.AsSpan(SlottedPage.HeaderSize + SlottedPage.SlotSize + 2), 4000);
+
+        page.TryInsertTuple(new byte[SlottedPage.MaxTupleSize - 10 - SlottedPage.SlotSize], out _)
+            .Should().BeTrue();
+    }
 }

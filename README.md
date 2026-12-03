@@ -149,11 +149,14 @@ dotnet test                                  # усі тести
 dotnet test --filter "Category!=Slow"        # без повільних (фазз рушія, диференційний тест)
 ```
 
+Усього 519 тестів (513 без повільних).
+
 | Рівень | Інструмент | Де |
 |---|---|---|
 | Unit | xUnit + FluentAssertions | `Parsing`, `Binding`, `Common`, `Execution`, `Storage`, `Engine`, `Cli` |
 | Property-based | FsCheck.Xunit | `Properties/`: round-trip серіалізації, еквівалентність регістру й пробілів у парсері, потужність JOIN, модельний тест `SlottedPage` |
 | Fuzzing | детерміновані seed-и | `Fuzzing/`: сторінки, кортежі, каталог, лексер/парсер, файли БД, випадкове навантаження на рушій |
+| Ін'єкція збоїв | `SpyDisk.FailWritesAfter` | `Fuzzing/WriteFailureTests`: збій запису сторінки на кожній із 61 позиції під час INSERT/UPDATE/DELETE; рушій кидає лише `MiniSqlException` і лишається робочим |
 | Диференційне | `Microsoft.Data.Sqlite` | `Differential/`: випадкові сценарії порівнюються з SQLite, при розбіжності скрипт автоматично мінімізується |
 | Мутаційне | Stryker.NET 4.8.1 | `stryker-config.json`, тести в `Mutation/` |
 
@@ -161,12 +164,12 @@ dotnet test --filter "Category!=Slow"        # без повільних (фаз
 
 | Метрика | Ціль | Результат |
 |---|---|---|
-| Покриття рядків (`MiniSQL.Core`) | > 90 % | **98,4 %** (3232 із 3284) |
-| Покриття гілок | > 90 % | **95,8 %** (1267 із 1322) |
-| Mutation Score | ≥ 85 % | **95,7 %** (1461 вбито, 21 таймаут, 61 вижило, 5 без покриття, із 1548 протестованих мутантів) |
+| Покриття рядків (`MiniSQL.Core`) | > 90 % | **98,5 %** (3262 із 3311) |
+| Покриття гілок | > 90 % | **95,9 %** (1270 із 1324) |
+| Mutation Score | ≥ 85 % | **96,07 %** (1463 вбито, 24 таймаути, 62 вижило, 4 без покриття, із 1553 оцінених мутантів) |
 | Cache Hit Ratio LRU на гарячих даних | > 85 % | **89,2 % – 99,0 %** (перевіряється тестом `BufferPoolHitRatioTests`) |
 
-Живі мутанти це переважно еквівалентні: дублюючі перевірки `ThrowIfNull` та `ThrowIfDisposed` (нижній шар кидає той самий виняток), `Flush(flushToDisk)` та прапорці `isDirty` (які не спостерігаються з тесту або вже виставлені), запис нульових зарезервованих байтів, `checked` на значеннях, що не можуть переповнитися, недосяжні гілки (`Parser.Peek`, `ToDouble`) та приватні поля `DataValue`. Не покритий лише код `JoinedRow.GetEnumerator`: він потрібен для сумісності з `IReadOnlyList`, але не викликається.
+Живі мутанти це переважно еквівалентні: дублюючі перевірки `ThrowIfNull` та `ThrowIfDisposed` (нижній шар кидає той самий виняток), `Flush(flushToDisk)` та прапорці `isDirty` (які не спостерігаються з тесту або вже виставлені), запис нульових зарезервованих байтів, `checked` на значеннях, що не можуть переповнитися, недосяжні гілки (`Parser.Peek`, `ToDouble`) та приватні поля `DataValue`. Не покрито 49 рядків із 3311 (деталі в `coverage-report/index.html`). Stryker у безпечному режимі пропустив мутанти в п'яти методах (`TableHeap.InsertSerializedTuple`, `CatalogManager.CreateTable`, `DropTable`, `LoadCatalogFromBuffer`, `ExpressionEvaluator.EvaluateComparison`): після його перетворень вони не компілюються. Ці методи покриті тестами, але в Mutation Score не враховані.
 
 Покриття та мутаційний аналіз:
 

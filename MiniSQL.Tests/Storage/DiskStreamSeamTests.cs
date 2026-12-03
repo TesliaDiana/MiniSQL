@@ -3,6 +3,7 @@ using MiniSQL.Core;
 using MiniSQL.Core.Exceptions;
 using MiniSQL.Core.Storage;
 using Xunit;
+using System.Buffers.Binary;
 
 namespace MiniSQL.Tests.Storage;
 
@@ -109,5 +110,25 @@ public class DiskStreamSeamTests
         Action act = () => _ = new DiskStorageManager(new TrickleStream(new byte[100], maxChunk: 10), "bad");
 
         act.Should().Throw<CorruptedPageException>();
+    }
+
+    [Fact]
+    public void ReadPage_AtPageCount_ShouldThrowStorageExceptionWithoutTouchingStream()
+    {
+        using var disk = new DiskStorageManager(new TrickleStream(Pages(2), maxChunk: 100), "two");
+
+        Action act = () => disk.ReadPage(2, new byte[EngineConstants.PageSize]);
+
+        act.Should().Throw<StorageException>().WithMessage("*file contains only 2 pages*");
+    }
+
+    [Fact]
+    public void Constructors_ShouldRejectBlankPathAndNullStream()
+    {
+        Action blank = () => _ = new DiskStorageManager("   ");
+        Action nullStream = () => _ = new DiskStorageManager(null!, "x");
+
+        blank.Should().Throw<ArgumentException>().WithMessage("*cannot be empty*");
+        nullStream.Should().Throw<ArgumentNullException>();
     }
 }
