@@ -152,7 +152,16 @@ public sealed class BufferPoolManager : IDisposable
 
         if (victimFrame.IsDirty)
         {
-            _diskManager.WritePage(victimFrame.PageId, victimFrame.Data);
+            try
+            {
+                _diskManager.WritePage(victimFrame.PageId, victimFrame.Data);
+            }
+            catch
+            {
+                // Запис не вдався: сторінка лишається брудною й знову доступна для витіснення
+                _replacer.Unpin(victimPageId);
+                throw;
+            }
         }
 
         _pageTable.Remove(victimPageId);

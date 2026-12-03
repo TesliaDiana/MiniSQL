@@ -29,8 +29,15 @@ internal sealed class SpyDisk : IDiskManager
         _inner.ReadPage(pageId, destination);
     }
 
+    public int? FailWritesAfter { get; set; }
+
     public void WritePage(uint pageId, ReadOnlySpan<byte> source)
     {
+        if (FailWritesAfter is int limit && WriteCalls >= limit)
+        {
+            throw new StorageException("injected write failure");
+        }
+
         WriteCalls++;
         _inner.WritePage(pageId, source);
     }
