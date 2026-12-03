@@ -23,7 +23,7 @@ public class WriteFailureTests
     [
         "INSERT INTO t VALUES (1000, 'new')",
         "UPDATE t SET s = '" + "u" + "' WHERE id < 10",
-        "UPDATE t SET s = '" + "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg" + "' WHERE id >= 10 AND id < 30",
+        "UPDATE t SET s = '" + new string('g', 1500) + "' WHERE id >= 10 AND id < 30",
         "DELETE FROM t WHERE id > 40",
         "SELECT * FROM t ORDER BY id"
     ];

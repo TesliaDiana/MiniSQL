@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="MiniSQL.Tests" />
+    <InternalsVisibleTo Include="MiniSQL.Benchmarks" />
   </ItemGroup>
 
 </Project>
