@@ -130,7 +130,7 @@ Binder (семантика, типи, розгортання *) ► Bound AST
         ▼
 TableHeap ► SlottedPage ► TupleSerializer
         ▼
-BufferPoolManager (LRU) ► DiskStorageManager (FileStream, блоки по 4096 байтів)
+BufferPoolManager (LRU) ► DiskStorageManager (Stream, зазвичай FileStream, блоки по 4096 байтів)
 ```
 
 ```
@@ -166,7 +166,7 @@ dotnet test --filter "Category!=Slow"        # без повільних (фаз
 |---|---|---|
 | Покриття рядків (`MiniSQL.Core`) | > 90 % | **98,5 %** (3262 із 3311) |
 | Покриття гілок | > 90 % | **95,9 %** (1270 із 1324) |
-| Mutation Score | ≥ 85 % | **96,07 %** (1463 вбито, 24 таймаути, 62 вижило, 4 без покриття, із 1553 оцінених мутантів) |
+| Mutation Score | ≥ 85 % | **96,07 %** (1469 вбито, 23 таймаути, 57 вижило, 4 без покриття, із 1553 оцінених мутантів) |
 | Cache Hit Ratio LRU на гарячих даних | > 85 % | **89,2 % – 99,0 %** (перевіряється тестом `BufferPoolHitRatioTests`) |
 
 Живі мутанти це переважно еквівалентні: дублюючі перевірки `ThrowIfNull` та `ThrowIfDisposed` (нижній шар кидає той самий виняток), `Flush(flushToDisk)` та прапорці `isDirty` (які не спостерігаються з тесту або вже виставлені), запис нульових зарезервованих байтів, `checked` на значеннях, що не можуть переповнитися, недосяжні гілки (`Parser.Peek`, `ToDouble`) та приватні поля `DataValue`. Не покрито 49 рядків із 3311 (деталі в `coverage-report/index.html`). Stryker у безпечному режимі пропустив мутанти в п'яти методах (`TableHeap.InsertSerializedTuple`, `CatalogManager.CreateTable`, `DropTable`, `LoadCatalogFromBuffer`, `ExpressionEvaluator.EvaluateComparison`): після його перетворень вони не компілюються. Ці методи покриті тестами, але в Mutation Score не враховані.
