@@ -172,19 +172,24 @@ public sealed class WriteExecutorTests : IDisposable
     [Fact]
     public void Update_WhenRowsGrowAndRelocateToNewPages_ShouldUpdateEachRowExactlyOnce()
     {
-        // Регресія для Halloween problem: рядки ~1500 байт переїжджають у хвіст таблиці під час UPDATE
-        Exec("CREATE TABLE h (id INT NOT NULL, s VARCHAR NOT NULL)");
-        for (int i = 1; i <= 30; i++)
+        // Регресія для Halloween problem. Спочатку таблиця вже займає багато сторінок:
+        // рядок ~1511 байт, по два на сторінку, тож 20 рядків це 10 сторінок у ланцюжку.
+        Exec("CREATE TABLE h (id INT NOT NULL, n INT NOT NULL, s VARCHAR NOT NULL)");
+
+        string small = new('a', 1500);
+        for (int i = 1; i <= 20; i++)
         {
-            Exec($"INSERT INTO h VALUES ({i}, 'x')");
+            Exec($"INSERT INTO h VALUES ({i}, 0, '{small}')");
         }
 
-        string longText = new('z', 1500);
-        Exec($"UPDATE h SET id = id + 100, s = '{longText}'").Should().Be(30);
+        // Після UPDATE рядок ~2411 байт: на сторінці вміщується лише один,
+        // тож другий переїжджає на пізніші сторінки, які скан ще має відвідати.
+        string big = new('z', 2400);
+        Exec($"UPDATE h SET n = n + 1, s = '{big}'").Should().Be(20);
 
-        var expected = Enumerable.Range(101, 30).Select(i => T(i)).ToArray();
-        Select("SELECT id FROM h ORDER BY id").Should().Equal(expected);
-        Select("SELECT * FROM h").Should().HaveCount(30);
+        var expected = Enumerable.Range(1, 20).Select(i => T(i, 1)).ToArray();
+        Select("SELECT id, n FROM h ORDER BY id").Should().Equal(expected);
+        Select("SELECT * FROM h").Should().HaveCount(20);
     }
     
     [Fact]
