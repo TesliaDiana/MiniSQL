@@ -33,7 +33,13 @@ internal sealed class TrickleStream : Stream
         set => _inner.Position = value;
     }
 
-    public override void Flush() => _inner.Flush();
+    public int FlushCalls { get; private set; }
+
+    public override void Flush()
+    {
+        FlushCalls++;
+        _inner.Flush();
+    }
 
     public override int Read(byte[] buffer, int offset, int count) =>
         _inner.Read(buffer, offset, Math.Min(count, _maxChunk));
@@ -130,5 +136,33 @@ public class DiskStreamSeamTests
 
         blank.Should().Throw<ArgumentException>().WithMessage("*cannot be empty*");
         nullStream.Should().Throw<ArgumentNullException>();
+    }
+
+        [Fact]
+    public void Flush_AndDispose_ShouldFlushTheUnderlyingStream()
+    {
+        var stream = new TrickleStream(Pages(1), maxChunk: 100);
+        var disk = new DiskStorageManager(stream, "x");
+
+        disk.Flush();
+        stream.FlushCalls.Should().Be(1);
+
+        disk.Dispose();
+        stream.FlushCalls.Should().Be(2);
+    }
+
+    [Fact]
+    public void AfterDispose_OperationsShouldThrowEvenWhenTheUnderlyingStreamStillWorks()
+    {
+        var disk = new DiskStorageManager(new TrickleStream(Pages(1), maxChunk: 100), "x");
+        disk.Dispose();
+
+        Action count = () => _ = disk.PageCount;
+        Action write = () => disk.WritePage(0, new byte[EngineConstants.PageSize]);
+        Action flush = () => disk.Flush();
+
+        count.Should().Throw<ObjectDisposedException>();
+        write.Should().Throw<ObjectDisposedException>();
+        flush.Should().Throw<ObjectDisposedException>();
     }
 }

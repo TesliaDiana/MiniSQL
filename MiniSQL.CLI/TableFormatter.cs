@@ -133,8 +133,25 @@ public static class TableFormatter
     }
 
     // Керівні символи зламали б розмітку таблиці, тому показуємо їх як \n, \r, \t
-    private static string Sanitize(string text) =>
-        text.Replace("\r\n", "\\n").Replace("\n", "\\n").Replace("\r", "\\r").Replace("\t", "\\t");
+    private static string Sanitize(string text)
+    {
+        text = text.Replace("\r\n", "\\n").Replace("\n", "\\n").Replace("\r", "\\r").Replace("\t", "\\t");
+
+        var sb = new StringBuilder(text.Length);
+        foreach (char ch in text)
+        {
+            if (char.IsControl(ch))
+            {
+                sb.Append("\\u").Append(((int)ch).ToString("X4"));
+            }
+            else
+            {
+                sb.Append(ch);
+            }
+        }
+
+        return sb.ToString();
+    }
 
     private static string Truncate(string text, int maxWidth)
     {

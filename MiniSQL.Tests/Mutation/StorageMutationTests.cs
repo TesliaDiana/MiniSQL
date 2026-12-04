@@ -475,7 +475,7 @@ public class StorageMutationTests
 
         tooLong.Should().Throw<CorruptedPageException>()
             .WithMessage("*String length (10 bytes) exceeds remaining tuple payload (3 bytes)*");
-        trailing.Should().Throw<CorruptedPageException>().WithMessage("*2 unexpected trailing bytes*");
+        trailing.Should().Throw<CorruptedPageException>().WithMessage("*contains 2 unexpected trailing bytes*");
     }
 
     [Fact]

@@ -93,13 +93,10 @@ public sealed class Lexer
         char ch = _source[_position++];
         if (ch == '\r')
         {
-            if (!IsAtEnd && _source[_position] == '\n')
+            // "\r\n" це один перенос: рядок збільшить наступний '\n'. Одинокий '\r' теж є переносом.
+            if (IsAtEnd || _source[_position] != '\n')
             {
-                _column++; // "\r\n" це один перенос: рядок збільшить наступний '\n'
-            }
-            else
-            {
-                _line++; // одинокий '\r' теж вважається переносом
+                _line++;
                 _column = 1;
             }
         }

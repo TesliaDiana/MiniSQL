@@ -78,7 +78,7 @@ public sealed class TableHeap
         var frame = _bufferPool.FetchPage(rid.PageId);
         try
         {
-            var page = SlottedPage.Load(frame.Data);
+            var page = LoadPage(frame, rid.PageId);
             if (!page.TryGetTupleBytes(rid.SlotId, out var bytes))
             {
                 tuple = null;
@@ -111,7 +111,7 @@ public sealed class TableHeap
 
         try
         {
-            var page = SlottedPage.Load(frame.Data);
+            var page = LoadPage(frame, rid.PageId);
             deleted = page.DeleteTuple(rid.SlotId);
             return deleted;
         }
@@ -145,17 +145,11 @@ public sealed class TableHeap
 
         try
         {
-            var page = SlottedPage.Load(frame.Data);
+            var page = LoadPage(frame, rid.PageId);
             if (page.TryUpdateTuple(rid.SlotId, serialized))
             {
                 isDirty = true;
                 updatedInSamePage = true;
-            }
-            else
-            {
-                // Не помістився на поточну сторінку — позначаємо старий слот видаленим і переносимо
-                page.DeleteTuple(rid.SlotId);
-                isDirty = true;
             }
         }
         finally
@@ -163,7 +157,16 @@ public sealed class TableHeap
             _bufferPool.UnpinPage(rid.PageId, isDirty);
         }
 
-        return updatedInSamePage ? rid : InsertSerializedTuple(serialized);
+        if (updatedInSamePage)
+        {
+            return rid;
+        }
+
+        // Не помістився на поточну сторінку: спочатку вставляємо нову копію й лише потім видаляємо стару.
+        // Якщо вставка впаде, старий рядок лишається на місці.
+        var newRid = InsertSerializedTuple(serialized);
+        DeleteTuple(rid);
+        return newRid;
     }
 
     /// <summary>
@@ -190,7 +193,7 @@ public sealed class TableHeap
             var frame = _bufferPool.FetchPage(currentPageId);
             try
             {
-                var page = SlottedPage.Load(frame.Data);
+                var page = LoadPage(frame, currentPageId);
                 nextPageId = page.NextPageId;
                 ushort slotCount = page.SlotCount;
 
@@ -217,6 +220,18 @@ public sealed class TableHeap
         }
     }
 
+    private static SlottedPage LoadPage(BufferFrame frame, uint expectedPageId)
+    {
+        var page = SlottedPage.Load(frame.Data);
+        if (page.PageId != expectedPageId)
+        {
+            throw new CorruptedPageException(
+                $"Page {expectedPageId} contains the header of page {page.PageId}.");
+        }
+
+        return page;
+    }
+
     private RecordId InsertSerializedTuple(ReadOnlySpan<byte> serialized)
     {
         // Починаємо з останньої відомої сторінки з вільним місцем, а не з початку ланцюжка.
@@ -238,7 +253,7 @@ public sealed class TableHeap
 
             try
             {
-                var page = SlottedPage.Load(frame.Data);
+                var page = LoadPage(frame, currentPageId);
                 if (page.TryInsertTuple(serialized, out ushort slotId))
                 {
                     isDirty = true;
@@ -288,7 +303,7 @@ public sealed class TableHeap
 
             try
             {
-                var tailPage = SlottedPage.Load(tailFrame.Data);
+                var tailPage = LoadPage(tailFrame, currentPageId);
                 tailPage.NextPageId = newPageId;
                 tailDirty = true;
             }

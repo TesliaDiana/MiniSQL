@@ -373,15 +373,13 @@ public readonly ref struct SlottedPage
 
     private int CalculateLiveDataBytes()
     {
+        // Надгробок (0, 0) має довжину 0, тож умова не потрібна. Так само рахує й Compact().
         int total = 0;
         ushort count = SlotCount;
         for (ushort i = 0; i < count; i++)
         {
-            ReadSlot(i, out ushort offset, out ushort length);
-            if (offset != 0 && length != 0)
-            {
-                total += length;
-            }
+            ReadSlot(i, out _, out ushort length);
+            total += length;
         }
         return total;
     }

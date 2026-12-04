@@ -244,21 +244,24 @@ public static class TupleSerializer
 
     private static int GetValidatedUtf8ByteCount(string text)
     {
-        int byteCount;
-        try
-        {
-            byteCount = StrictUtf8.GetByteCount(text);
-        }
-        catch (EncoderFallbackException)
-        {
-            throw new ExecutionException("String contains an unpaired surrogate and cannot be stored as UTF-8.");
-        }
-
+        int byteCount = CountUtf8Bytes(text);
         if (byteCount > ushort.MaxValue)
         {
             throw new StorageException($"String length ({byteCount} bytes) exceeds maximum allowed length ({ushort.MaxValue} bytes).");
         }
 
         return byteCount;
+    }
+
+    private static int CountUtf8Bytes(string text)
+    {
+        try
+        {
+            return StrictUtf8.GetByteCount(text);
+        }
+        catch (EncoderFallbackException)
+        {
+            throw new ExecutionException("String contains an unpaired surrogate and cannot be stored as UTF-8.");
+        }
     }
 }

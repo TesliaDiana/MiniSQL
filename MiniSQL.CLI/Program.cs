@@ -15,18 +15,10 @@ string dbPath = args.Length > 0 ? args[0] : "minisql.db";
 Console.OutputEncoding = Encoding.UTF8;
 Console.InputEncoding = Encoding.UTF8;
 
+DatabaseEngine db;
 try
 {
-    using var db = DatabaseEngine.Open(dbPath);
-    bool interactive = !Console.IsInputRedirected;
-
-    if (interactive)
-    {
-        Console.WriteLine($"Database: {Path.GetFullPath(dbPath)}");
-    }
-
-    new Repl(db, Console.In, Console.Out, interactive).Run();
-    return 0;
+    db = DatabaseEngine.Open(dbPath);
 }
 catch (MiniSqlException ex)
 {
@@ -43,3 +35,30 @@ catch (UnauthorizedAccessException ex)
     Console.Error.WriteLine($"Cannot access database file '{dbPath}': {ex.Message}");
     return 1;
 }
+
+int exitCode = 0;
+try
+{
+    bool interactive = !Console.IsInputRedirected;
+
+    if (interactive)
+    {
+        Console.WriteLine($"Database: {Path.GetFullPath(dbPath)}");
+    }
+
+    new Repl(db, Console.In, Console.Out, interactive).Run();
+}
+finally
+{
+    try
+    {
+        db.Dispose();
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"Error: could not save database '{dbPath}': {ex.Message}");
+        exitCode = 1;
+    }
+}
+
+return exitCode;

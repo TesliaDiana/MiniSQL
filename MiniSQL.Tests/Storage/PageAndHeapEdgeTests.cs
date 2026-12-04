@@ -5,6 +5,7 @@ using MiniSQL.Core.Exceptions;
 using MiniSQL.Core.Storage;
 using MiniSQL.Tests.Fuzzing;
 using Xunit;
+using System.Buffers.Binary;
 
 namespace MiniSQL.Tests.Storage;
 
@@ -219,6 +220,22 @@ public class PageAndHeapEdgeTests
 
         Action get = () => heap.GetTuple(rid);
         get.Should().Throw<StorageException>().WithMessage("*does not exist*");
+    }
+
+    [Fact]
+    public void Heap_PageWithForeignHeader_ShouldThrowCorruptedPage()
+    {
+        using var pool = new BufferPoolManager(new InMemoryDiskManager(), poolSize: 4);
+        var heap = new TableHeap(pool, TableHeap.CreateFirstPage(pool), OneStringSchema);
+        var rid = heap.InsertTuple(T("x"));
+
+        var frame = pool.FetchPage(rid.PageId);
+        BinaryPrimitives.WriteUInt32LittleEndian(frame.Data.AsSpan(0), rid.PageId + 5);
+        pool.UnpinPage(rid.PageId, isDirty: true);
+
+        Action act = () => heap.GetTuple(rid);
+
+        act.Should().Throw<CorruptedPageException>().WithMessage("*header of page*");
     }
 
     [Fact]

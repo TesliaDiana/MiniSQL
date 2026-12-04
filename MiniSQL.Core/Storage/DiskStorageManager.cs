@@ -146,8 +146,14 @@ public sealed class DiskStorageManager : IDiskManager
             return;
         }
 
-        FlushStream();
-        _stream.Dispose();
         _disposed = true;
+        try
+        {
+            FlushStream();
+        }
+        finally
+        {
+            _stream.Dispose();
+        }
     }
 }

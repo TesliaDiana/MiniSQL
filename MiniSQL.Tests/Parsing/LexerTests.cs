@@ -170,6 +170,15 @@ public sealed class LexerTests
         tokens[1].Column.Should().Be(4);
     }
 
+    [Fact]
+    public void Tokenize_LoneCarriageReturn_ShouldStartNewLine()
+    {
+        var tokens = new Lexer("a\rb").Tokenize();
+
+        tokens[1].Line.Should().Be(2);
+        tokens[1].Column.Should().Be(1);
+    }
+
     [Theory]
     [InlineData("SELECT 1e2 FROM t")]
     [InlineData("SELECT 1x FROM t")]
