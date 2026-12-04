@@ -4,7 +4,6 @@ using MiniSQL.Core.Common;
 using MiniSQL.Core.Engine;
 using MiniSQL.Core.Exceptions;
 using Xunit;
-using MiniSQL.Tests.Mutation;
 using MiniSQL.Core.Storage;
 using MiniSQL.Tests.Fuzzing;
 

@@ -6,7 +6,7 @@ using MiniSQL.Core.Exceptions;
 using MiniSQL.Core.Storage;
 using Xunit;
 
-namespace MiniSQL.Tests.Storage;
+namespace MiniSQL.Tests.Fuzzing;
 
 public class StorageFuzzTests
 {

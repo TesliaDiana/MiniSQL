@@ -1,7 +1,6 @@
 using FluentAssertions;
 using MiniSQL.Core.Engine;
 using MiniSQL.Core.Exceptions;
-using MiniSQL.Tests.Mutation;
 using Xunit;
 using Xunit.Sdk;
 
