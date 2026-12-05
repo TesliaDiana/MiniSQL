@@ -44,6 +44,8 @@ public class SlottedPageFuzzTests
         // Одна сторінка з п'яти отримує один "отруєний" слот із випадковими offset/length
         int poisonedSlot = slotCount > 0 && rng.Next(5) == 0 ? rng.Next(slotCount) : -1;
 
+        int cursor = EngineConstants.PageSize; // живі слоти розкладаємо від кінця сторінки вниз, без перетинів
+
         for (int slot = 0; slot < slotCount; slot++)
         {
             ushort offset;
@@ -61,8 +63,18 @@ public class SlottedPageFuzzTests
             }
             else
             {
-                offset = (ushort)rng.Next(freePtr, EngineConstants.PageSize);
-                length = (ushort)rng.Next(1, Math.Min(200, EngineConstants.PageSize - offset) + 1);
+                int maxLength = Math.Min(200, cursor - freePtr);
+                if (maxLength < 1)
+                {
+                    offset = 0; // місця немає: tombstone
+                    length = 0;
+                }
+                else
+                {
+                    length = (ushort)rng.Next(1, maxLength + 1);
+                    cursor -= length;
+                    offset = (ushort)cursor;
+                }
             }
 
             int pos = SlottedPage.HeaderSize + slot * SlottedPage.SlotSize;

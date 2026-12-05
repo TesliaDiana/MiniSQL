@@ -34,7 +34,7 @@ public sealed class InsertExecutor
             tuples.Add(RowValidator.Build(values, schema));
         }
 
-        // Фаза 2: один екземпляр TableHeap на весь INSERT, щоб працювала підказка хвостової сторінки
+        // Фаза 2: усі рядки йдуть через один TableHeap; підказка хвостової сторінки спільна для таблиці й живе в CatalogManager
         var heap = _catalog.OpenTableHeap(statement.Table.Name);
         foreach (var tuple in tuples)
         {

@@ -2,6 +2,7 @@
 using MiniSQL.Core.Common;
 using MiniSQL.Core.Engine;
 using MiniSQL.Core.Exceptions;
+using MiniSQL.Core.Parsing;
 using MiniSQL.Core.Storage;
 
 namespace MiniSQL.CLI;
@@ -91,6 +92,13 @@ public sealed class Repl
             }
 
             buffer.Append(line);
+
+            // Рядки лише з пробілів і коментарів не починають інструкцію: інакше .tables / exit після них стають частиною SQL
+            if (IsOnlyCommentsOrWhitespace(buffer.ToString()))
+            {
+                buffer.Clear();
+                continue;
+            }
 
             if (IsStatementComplete(buffer.ToString()))
             {
@@ -183,6 +191,18 @@ public sealed class Repl
         }
 
         return !inString && !inBlockComment && last == ';';
+    }
+
+    private static bool IsOnlyCommentsOrWhitespace(string text)
+    {
+        try
+        {
+            return new Lexer(text).Tokenize().Count == 1; // лише EndOfFile
+        }
+        catch (SqlSyntaxException)
+        {
+            return false; // незакритий коментар чи рядок: користувач ще вводить
+        }
     }
 
     private void ExecuteInput(string sql)

@@ -1,9 +1,12 @@
 using MiniSQL.Core;
 using MiniSQL.Core.Exceptions;
 using MiniSQL.Core.Storage;
-using MiniSQL.Tests.Fuzzing;
 
-/// <summary>Диск у пам'яті з лічильниками викликів та можливістю штучно зламати читання.</summary>
+namespace MiniSQL.Tests.Fuzzing;
+
+/// <summary>
+/// Диск у пам'яті з лічильниками викликів і штучними збоями: читання (FailReads) та запису (FailWritesAfter).
+/// </summary>
 internal sealed class SpyDisk : IDiskManager
 {
     private readonly InMemoryDiskManager _inner = new();
@@ -11,6 +14,7 @@ internal sealed class SpyDisk : IDiskManager
     public int FlushCalls { get; private set; }
     public int WriteCalls { get; private set; }
     public bool FailReads { get; set; }
+    public bool IsDisposed { get; private set; }
 
     public uint PageCount => _inner.PageCount;
 
@@ -45,5 +49,9 @@ internal sealed class SpyDisk : IDiskManager
         _inner.Flush();
     }
 
-    public void Dispose() => _inner.Dispose();
+    public void Dispose()
+    {
+        IsDisposed = true;
+        _inner.Dispose();
+    }
 }

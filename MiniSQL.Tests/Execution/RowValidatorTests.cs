@@ -44,4 +44,13 @@ public class RowValidatorTests
         maximum.Should().NotThrow();
         tooLarge.Should().Throw<ExecutionException>().WithMessage("*too large*");
     }
+
+    [Fact]
+    public void Build_WithStringBeyondTwoByteLengthLimit_ShouldThrowExecutionExceptionNotStorageException()
+    {
+        Action act = () => RowValidator.Build(
+            new DataValue[] { 1, new string('x', ushort.MaxValue + 1) }, TwoColumns);
+
+        act.Should().ThrowExactly<ExecutionException>().WithMessage("*too large*");
+    }
 }

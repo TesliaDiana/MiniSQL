@@ -271,9 +271,17 @@ public readonly ref struct SlottedPage
 
     public void Compact()
     {
+        int dirEnd = DirectoryEnd;
+
+        // Спершу перевіряємо місце, нічого не змінюючи: збій не має лишати сторінку напівущільненою
+        if (EngineConstants.PageSize - CalculateLiveDataBytes() < dirEnd)
+        {
+            throw new CorruptedPageException(
+                $"Page {PageId} compaction overflow: live slots overlap and exceed available space.");
+        }
+
         Span<byte> tempBuffer = stackalloc byte[EngineConstants.PageSize];
         int writeCursor = EngineConstants.PageSize;
-        int dirEnd = DirectoryEnd;
         ushort count = SlotCount;
 
         for (ushort i = 0; i < count; i++)
@@ -285,12 +293,6 @@ public readonly ref struct SlottedPage
             }
 
             writeCursor -= length;
-            if (writeCursor < dirEnd)
-            {
-                throw new CorruptedPageException(
-                    $"Page {PageId} compaction overflow: live slots overlap and exceed available space.");
-            }
-
             _data.Slice(offset, length).CopyTo(tempBuffer.Slice(writeCursor, length));
             WriteSlot(i, (ushort)writeCursor, length);
         }
@@ -325,6 +327,8 @@ public readonly ref struct SlottedPage
 
         int totalLiveBytes = 0;
         ushort count = SlotCount;
+        Span<ulong> occupied = stackalloc ulong[EngineConstants.PageSize / 64]; // по біту на кожен байт сторінки
+        int overlappingSlot = -1;
 
         for (ushort i = 0; i < count; i++)
         {
@@ -348,6 +352,11 @@ public readonly ref struct SlottedPage
             }
 
             totalLiveBytes += length;
+
+            if (overlappingSlot < 0 && !TryMarkRange(occupied, offset, offset + length))
+            {
+                overlappingSlot = i;
+            }
         }
 
         if (totalLiveBytes > EngineConstants.PageSize - freePtr)
@@ -355,6 +364,38 @@ public readonly ref struct SlottedPage
             throw new CorruptedPageException(
                 $"Corrupted page: total live slot lengths ({totalLiveBytes}) exceed occupied data region ({EngineConstants.PageSize - freePtr}).");
         }
+
+        // Перевірка перетину стоїть після перевірки суми: так повідомлення старих тестів не змінюються
+        if (overlappingSlot >= 0)
+        {
+            ReadSlot((ushort)overlappingSlot, out ushort badOffset, out ushort badLength);
+            throw new CorruptedPageException(
+                $"Corrupted slot {overlappingSlot}: bytes [{badOffset}..{badOffset + badLength}) overlap another live slot.");
+        }
+    }
+
+    /// <summary>Позначає байти [start, end) у бітовій карті. false, якщо хоч один із них уже позначено.</summary>
+    private static bool TryMarkRange(Span<ulong> bits, int start, int end)
+    {
+        int firstWord = start >> 6;
+        int lastWord = (end - 1) >> 6;
+
+        for (int word = firstWord; word <= lastWord; word++)
+        {
+            int low = word == firstWord ? start & 63 : 0;
+            int high = word == lastWord ? (end - 1) & 63 : 63;
+            ulong upTo = high == 63 ? ulong.MaxValue : (1UL << (high + 1)) - 1;
+            ulong mask = upTo & (ulong.MaxValue << low);
+
+            if ((bits[word] & mask) != 0)
+            {
+                return false;
+            }
+
+            bits[word] |= mask;
+        }
+
+        return true;
     }
 
     private int FindDeletedSlot()

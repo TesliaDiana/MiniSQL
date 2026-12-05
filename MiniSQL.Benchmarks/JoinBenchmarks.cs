@@ -10,7 +10,7 @@ namespace MiniSQL.Benchmarks;
 /// SeqScan це базова лінія O(N): накладні витрати ітераторної моделі без JOIN.
 /// </summary>
 [MemoryDiagnoser]
-[SimpleJob(RunStrategy.Monitoring, launchCount: 1, warmupCount: 1, iterationCount: 5)]
+[SimpleJob(RunStrategy.Monitoring, launchCount: 1, warmupCount: 3, iterationCount: 5)]
 public class JoinBenchmarks
 {
     private string _path = "";

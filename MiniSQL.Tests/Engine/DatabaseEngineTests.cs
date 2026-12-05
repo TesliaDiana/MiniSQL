@@ -261,4 +261,15 @@ public sealed class DatabaseEngineTests : IDisposable
 
         disk.WriteCalls.Should().BeGreaterThan(writesBefore);
     }
+
+    [Fact]
+    public void Open_WhenInitialFlushFails_ShouldStillDisposeDiskAndRethrowFirstError()
+    {
+        var disk = new SpyDisk { FailWritesAfter = 0 };
+
+        Action open = () => DatabaseEngine.Open(disk, poolSize: 4);
+
+        open.Should().Throw<StorageException>().WithMessage("*injected write failure*");
+        disk.IsDisposed.Should().BeTrue();
+    }
 }

@@ -14,9 +14,14 @@ public sealed class EngineAndOperatorEdgeTests : IDisposable
     private sealed class ThrowingOperator : IPhysicalOperator
     {
         public bool Closed { get; private set; }
+        public bool ThrowOnOpen { get; init; }
 
         public void Open()
         {
+            if (ThrowOnOpen)
+            {
+                throw new InvalidOperationException("open failed");
+            }
         }
 
         public Tuple? Next() => throw new InvalidOperationException("boom");
@@ -103,6 +108,17 @@ public sealed class EngineAndOperatorEdgeTests : IDisposable
         act.Should().Throw<InvalidOperationException>().WithMessage("boom");
         op.Closed.Should().BeTrue();
         nullOp.Should().Throw<ArgumentNullException>();
+    }
+
+    [Fact]
+    public void ReadAll_ShouldCloseOperatorEvenWhenOpenThrows()
+    {
+        var op = new ThrowingOperator { ThrowOnOpen = true };
+
+        Action act = () => op.ReadAll();
+
+        act.Should().Throw<InvalidOperationException>().WithMessage("open failed");
+        op.Closed.Should().BeTrue();
     }
 
     public void Dispose()

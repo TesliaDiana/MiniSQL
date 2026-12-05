@@ -150,4 +150,16 @@ public class OperatorAndValueMutationTests
 
         ExpressionEvaluator.Evaluate(sum).Should().Be(DataValue.FromDouble(1.5));
     }
+
+    [Fact]
+    public void Sort_WhenKeysAreIncomparable_ShouldThrowExecutionExceptionNotInvalidOperation()
+    {
+        var sort = new SortOperator(
+            Rows(T(1), T("a")),
+            [new BoundOrderByItem(new BoundColumnExpression(0, "c", DataType.Int32), false)]);
+
+        Action act = () => sort.ReadAll();
+
+        act.Should().Throw<ExecutionException>().WithMessage("*Cannot compare*");
+    }
 }

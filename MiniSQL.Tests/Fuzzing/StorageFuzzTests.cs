@@ -94,14 +94,13 @@ public class StorageFuzzTests
     }
 
     [Fact]
-    public void SlottedPage_Load_ShouldRejectOverlappingSlotsInCorruptedHeader()
-    {
+    public void SlottedPage_Load_ShouldRejectSlotThatRunsPastPageEnd()    {
         byte[] corrupted = new byte[EngineConstants.PageSize];
         var page = SlottedPage.Initialize(corrupted, pageId: 0);
         page.TryInsertTuple([1, 2, 3, 4], out _);
         page.TryInsertTuple([5, 6, 7, 8], out _);
 
-        // Вручну накручуємо довжину слота 0 так, щоб сума живих довжин перевищила зайнятий простір
+        // Накручуємо довжину слота 0 до 100: діапазон [4092..4192) виходить за межі сторінки
         int slot0LengthPos = SlottedPage.HeaderSize + 2;
         BinaryPrimitives.WriteUInt16LittleEndian(corrupted.AsSpan(slot0LengthPos), 100);
 

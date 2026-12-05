@@ -1,5 +1,7 @@
+using System.Runtime.ExceptionServices;
 using MiniSQL.Core.Binding;
 using MiniSQL.Core.Common;
+using MiniSQL.Core.Exceptions;
 
 namespace MiniSQL.Core.Execution;
 
@@ -70,7 +72,16 @@ public sealed class SortOperator : IPhysicalOperator
             entries.Add(new SortEntry(row, keys, sequence++));
         }
 
-        entries.Sort(CompareEntries);
+        try
+        {
+            entries.Sort(CompareEntries);
+        }
+        catch (InvalidOperationException ex) when (ex.InnerException is MiniSqlException inner)
+        {
+            // List.Sort загортає винятки компаратора: повертаємо типізовану помилку рушія
+            ExceptionDispatchInfo.Capture(inner).Throw();
+        }
+
         return entries.Select(e => e.Row).ToList();
     }
 

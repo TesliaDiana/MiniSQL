@@ -60,6 +60,7 @@ public class CatalogCorruptionTests
     {
         byte[] page = SingleTablePage();
 
+        System.Text.Encoding.ASCII.GetString(page, 0, 4).Should().Be(EngineConstants.MagicSignature);
         page[TableNameOffset].Should().Be((byte)'t');
         page[ColumnNameOffset].Should().Be((byte)'c');
         page[ColumnTypeOffset].Should().Be((byte)DataType.Int32);
@@ -170,6 +171,15 @@ public class CatalogCorruptionTests
         Load(page).Should().Throw<CorruptedPageException>().WithMessage("*invalid schema definition*");
     }
 
+    [Fact]
+    public void LoadExisting_WithTwoTablesSharingFirstPageId_ShouldThrowCorruptedPageException()
+    {
+        byte[] page = BuildPage(("a", new[] { "c" }), ("b", new[] { "c" }));
+        page.AsSpan(FirstPageIdOffset, 4).CopyTo(page.AsSpan(SecondEntryNameOffset + 1, 4));
+
+        Load(page).Should().Throw<CorruptedPageException>().WithMessage("*duplicate FirstPageId*");
+    }
+    
     [Fact]
     public void LoadExisting_WithDuplicateTableEntries_ShouldThrowCorruptedPageException()
     {

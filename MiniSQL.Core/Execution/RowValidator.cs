@@ -14,8 +14,18 @@ internal static class RowValidator
     {
         var tuple = new Tuple(values);
 
-        // Кидає ExecutionException для NULL у NOT NULL, невідповідності типів, надто довгого рядка
-        int size = TupleSerializer.CalculateSerializedSize(tuple, schema);
+        // Кидає ExecutionException для NULL у NOT NULL, невідповідності типів, одиночного сурогата.
+        // Рядок понад 65 535 байтів серіалізатор відхиляє StorageException: для користувача це теж "рядок завеликий".
+        int size;
+        try
+        {
+            size = TupleSerializer.CalculateSerializedSize(tuple, schema);
+        }
+        catch (StorageException ex)
+        {
+            throw new ExecutionException($"Row is too large: {ex.Message}");
+        }
+
         if (size > SlottedPage.MaxTupleSize)
         {
             throw new ExecutionException(

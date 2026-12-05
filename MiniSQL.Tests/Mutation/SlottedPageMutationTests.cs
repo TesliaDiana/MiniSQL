@@ -367,4 +367,45 @@ public class SlottedPageMutationTests
         page.TryInsertTuple(new byte[SlottedPage.MaxTupleSize - 10 - SlottedPage.SlotSize], out _)
             .Should().BeTrue();
     }
+
+    [Fact]
+    public void Load_WithOverlappingLiveSlots_ShouldThrowEvenWhenTotalLengthFits()
+    {
+        // 40 + 40 = 80 <= 96, але байти [4020..4040) належать обом слотам
+        LoadOf(BuildRaw(2, 4000, (4000, 40), (4020, 40)))
+            .Should().ThrowExactly<CorruptedPageException>().WithMessage("*overlap*");
+    }
+
+    [Fact]
+    public void Load_WithSlotsTouchingAcrossA64ByteBoundary_ShouldAccept()
+    {
+        // Межа 64-бітного слова бітової карти (4032) лежить усередині першого слота
+        LoadOf(BuildRaw(2, 4000, (4000, 64), (4064, 32))).Should().NotThrow();
+    }
+
+    [Fact]
+    public void Load_WithOverlapOfOneByteAcrossWordBoundary_ShouldThrow()
+    {
+        // Другий слот заходить на останній байт першого: 4063
+        LoadOf(BuildRaw(2, 4000, (4000, 64), (4063, 2)))
+            .Should().ThrowExactly<CorruptedPageException>().WithMessage("*overlap*");
+    }
+
+    [Fact]
+    public void Compact_WhenItThrows_ShouldLeaveThePageBytesUntouched()
+    {
+        byte[] raw = new byte[PageSize];
+        byte[] before = [];
+
+        Action act = () =>
+        {
+            var page = SlottedPage.Initialize(raw, pageId: 1);
+            Patch(raw, 2, 1000, (1000, 3000), (1000, 3000));
+            before = (byte[])raw.Clone();
+            page.Compact();
+        };
+
+        act.Should().ThrowExactly<CorruptedPageException>().WithMessage("*compaction overflow*");
+        raw.Should().Equal(before);
+    }
 }

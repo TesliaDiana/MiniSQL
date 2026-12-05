@@ -126,6 +126,18 @@ public sealed class ReplTests : IDisposable
         output.Should().Contain("Table 't' created.");
     }
 
+    [Fact]
+    public void Run_CommentOnlyLine_ShouldNotSwallowFollowingDotCommands()
+    {
+        RunRepl("-- note\n.tables\n").Should().Be(Lines("(no tables)"));
+    }
+
+    [Fact]
+    public void Run_MultiLineBlockCommentOnly_ShouldBeIgnored()
+    {
+        RunRepl("/* start\nend */\n.tables\n").Should().Be(Lines("(no tables)"));
+    }
+
     [Theory]
     [InlineData("SELECT * FROM t;", true)]
     [InlineData("SELECT * FROM t;   ", true)]

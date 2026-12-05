@@ -23,7 +23,7 @@ public sealed class CatalogManager
     public const ushort CatalogPageType = 0;
     public const int HeaderSize = 16;
 
-    private static ReadOnlySpan<byte> MagicBytes => "MSQL"u8;
+    private static readonly byte[] MagicBytes = Encoding.ASCII.GetBytes(EngineConstants.MagicSignature);
 
     private static readonly UTF8Encoding StrictUtf8 =
         new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
@@ -193,6 +193,8 @@ public sealed class CatalogManager
             _tables[existing.Name] = existing;
             throw;
         }
+
+        _tailHints.Remove(existing.FirstPageId); // сторінки не перевикористовуються, запис більше не потрібен
     }
 
     public TableHeap OpenTableHeap(string tableName)
@@ -267,7 +269,7 @@ public sealed class CatalogManager
 
         ushort payloadLength = checked((ushort)(offset - HeaderSize));
 
-        MagicBytes.CopyTo(destination[..4]);
+        MagicBytes.AsSpan().CopyTo(destination[..4]);
         BinaryPrimitives.WriteUInt16LittleEndian(destination[4..], FormatVersion);
         BinaryPrimitives.WriteUInt16LittleEndian(destination[6..], CatalogPageType);
         BinaryPrimitives.WriteUInt16LittleEndian(destination[8..], checked((ushort)_tables.Count));
@@ -283,7 +285,7 @@ public sealed class CatalogManager
                 $"Invalid catalog page size: expected {EngineConstants.PageSize}, got {source.Length}.");
         }
 
-        if (!source[..4].SequenceEqual(MagicBytes))
+        if (!source[..4].SequenceEqual(MagicBytes.AsSpan()))
         {
             throw new CorruptedPageException("Corrupted Page 0: invalid database magic header.");
         }
@@ -314,6 +316,7 @@ public sealed class CatalogManager
 
         _tables.Clear();
         int offset = HeaderSize;
+        var seenFirstPages = new HashSet<uint>();
 
         for (int t = 0; t < tableCount; t++)
         {
@@ -331,6 +334,13 @@ public sealed class CatalogManager
             {
                 throw new CorruptedPageException(
                     $"Corrupted Page 0: invalid FirstPageId ({firstPageId}) for table '{tableName}'.");
+            }
+
+            
+            if (!seenFirstPages.Add(firstPageId))
+            {
+                throw new CorruptedPageException(
+                    $"Corrupted Page 0: duplicate FirstPageId ({firstPageId}) for table '{tableName}'.");
             }
 
             ushort colCount = BinaryPrimitives.ReadUInt16LittleEndian(source[offset..]);
