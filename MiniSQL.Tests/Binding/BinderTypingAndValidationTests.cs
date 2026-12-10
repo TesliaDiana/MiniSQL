@@ -10,12 +10,11 @@ using Xunit;
 
 namespace MiniSQL.Tests.Mutation;
 
-public sealed class BinderMutationTests : IDisposable
+public sealed class BinderTypingAndValidationTests
 {
-    private readonly BufferPoolManager _pool = new(new InMemoryDiskManager(), poolSize: 8);
     private readonly Binder _binder;
 
-    public BinderMutationTests()
+    public BinderTypingAndValidationTests()
     {
         var catalog = new FakeCatalog();
         _binder = new Binder(catalog);
@@ -40,8 +39,6 @@ public sealed class BinderMutationTests : IDisposable
             new ColumnDef("order_id", DataType.Int32, IsNullable: false)
         ]));
     }
-
-    public void Dispose() => _pool.Dispose();
 
     // ---------- Хелпери ----------
 
