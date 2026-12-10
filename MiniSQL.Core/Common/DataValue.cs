@@ -61,47 +61,58 @@ public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
             return false;
         }
 
-        return Type switch
+        if (Type is not { } type)
         {
-            null => true,
+            return true; // обидва NULL
+        }
+
+        return type switch
+        {
             DataType.Int32 => _intValue == other._intValue,
             DataType.String => string.Equals(_stringValue, other._stringValue, StringComparison.Ordinal),
             DataType.Boolean => _boolValue == other._boolValue,
-            DataType.Double => _doubleValue.Equals(other._doubleValue),
-            _ => false
+            DataType.Double => _doubleValue.Equals(other._doubleValue)
         };
     }
 
     public override bool Equals(object? obj) => obj is DataValue other && Equals(other);
 
-    public override int GetHashCode() => Type switch
+    public override int GetHashCode()
     {
-        null => 0,
-        DataType.Int32 => HashCode.Combine(DataType.Int32, _intValue),
-        DataType.String => HashCode.Combine(DataType.String, _stringValue),
-        DataType.Boolean => HashCode.Combine(DataType.Boolean, _boolValue),
-        DataType.Double => HashCode.Combine(DataType.Double, _doubleValue),
-        _ => 0
-    };
+        if (Type is not { } type)
+        {
+            return 0;
+        }
+
+        return type switch
+        {
+            DataType.Int32 => HashCode.Combine(DataType.Int32, _intValue),
+            DataType.String => HashCode.Combine(DataType.String, _stringValue),
+            DataType.Boolean => HashCode.Combine(DataType.Boolean, _boolValue),
+            DataType.Double => HashCode.Combine(DataType.Double, _doubleValue)
+        };
+    }
 
     public int CompareTo(DataValue other)
     {
-        if (IsNull && other.IsNull) return 0;
-        if (IsNull) return -1; // NULLS FIRST (узгоджено зі стандартною поведінкою SQLite)
+        if (Type is not { } type)
+        {
+            return other.IsNull ? 0 : -1; // NULLS FIRST (узгоджено зі стандартною поведінкою SQLite)
+        }
+
         if (other.IsNull) return 1;
 
-        if (Type != other.Type)
+        if (type != other.Type)
         {
             throw new ExecutionException($"Cannot compare values of types {Type} and {other.Type}.");
         }
 
-        return Type switch
+        return type switch
         {
             DataType.Int32 => _intValue.CompareTo(other._intValue),
             DataType.String => CompareCodePoints(_stringValue!, other._stringValue!),
             DataType.Boolean => _boolValue.CompareTo(other._boolValue),
-            DataType.Double => _doubleValue.CompareTo(other._doubleValue),
-            _ => throw new ExecutionException($"Unsupported data type: {Type}.")
+            DataType.Double => _doubleValue.CompareTo(other._doubleValue)
         };
     }
 
@@ -134,14 +145,20 @@ public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
 
     public static bool operator ==(DataValue left, DataValue right) => left.Equals(right);
     public static bool operator !=(DataValue left, DataValue right) => !left.Equals(right);
-
-    public override string ToString() => Type switch
+  
+    public override string ToString()
     {
-        null => "NULL",
-        DataType.Int32 => _intValue.ToString(CultureInfo.InvariantCulture),
-        DataType.String => $"'{_stringValue}'",
-        DataType.Boolean => _boolValue ? "TRUE" : "FALSE",
-        DataType.Double => _doubleValue.ToString("G", CultureInfo.InvariantCulture),
-        _ => "UNKNOWN"
-    };
+        if (Type is not { } type)
+        {
+            return "NULL";
+        }
+
+        return type switch
+        {
+            DataType.Int32 => _intValue.ToString(CultureInfo.InvariantCulture),
+            DataType.String => $"'{_stringValue}'",
+            DataType.Boolean => _boolValue ? "TRUE" : "FALSE",
+            DataType.Double => _doubleValue.ToString("G", CultureInfo.InvariantCulture)
+        };
+    }
 }

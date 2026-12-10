@@ -32,8 +32,7 @@ public static class TupleSerializer
                 DataType.Int32 => sizeof(int),
                 DataType.Double => sizeof(double),
                 DataType.Boolean => sizeof(byte),
-                DataType.String => sizeof(ushort) + GetValidatedUtf8ByteCount(value.AsString),
-                _ => throw new ExecutionException($"Unsupported column type: {schema[i].Type}.")
+                DataType.String => sizeof(ushort) + GetValidatedUtf8ByteCount(value.AsString)
             };
         }
 
