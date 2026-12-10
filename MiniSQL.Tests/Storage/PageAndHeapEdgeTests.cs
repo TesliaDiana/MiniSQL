@@ -172,6 +172,17 @@ public class PageAndHeapEdgeTests
     // ---------- TableHeap ----------
 
     [Fact]
+    public void Heap_UpdateWithNullTuple_ShouldRejectItWithItsOwnParameterName()
+    {
+        using var pool = new BufferPoolManager(new InMemoryDiskManager(), poolSize: 2);
+        var heap = new TableHeap(pool, TableHeap.CreateFirstPage(pool), OneStringSchema);
+
+        Action act = () => heap.UpdateTuple(new RecordId(1, 0), null!);
+
+        act.Should().Throw<ArgumentNullException>().Where(e => e.ParamName == "newTuple");
+    }
+
+    [Fact]
     public void Heap_Constructor_ShouldRejectInvalidArguments()
     {
         using var pool = new BufferPoolManager(new InMemoryDiskManager(), poolSize: 2);

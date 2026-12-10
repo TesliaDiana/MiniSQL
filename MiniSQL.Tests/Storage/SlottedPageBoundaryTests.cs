@@ -413,13 +413,13 @@ public class SlottedPageMutationTests
     public void Load_WithOverlapInsideWholeWordsOfALongSlot_ShouldThrow()
     {
         LoadOf(BuildRaw(2, 3000, (3000, 200), (3100, 10)))
-            .Should().ThrowExactly<CorruptedPageException>().WithMessage("*overlap*");
+            .Should().ThrowExactly<CorruptedPageException>().WithMessage("*bytes [3100..3110) overlap another live slot*");
     }
 
     [Fact]
     public void Load_WithOverlapInMiddleWordAboveLastWordBits_ShouldThrow()
     {
         LoadOf(BuildRaw(2, 3000, (3000, 170), (3110, 5)))
-            .Should().ThrowExactly<CorruptedPageException>().WithMessage("*overlap*");
+            .Should().ThrowExactly<CorruptedPageException>().WithMessage("*Corrupted slot 1: bytes [3110..3115) overlap another live slot.*");
     }
 }

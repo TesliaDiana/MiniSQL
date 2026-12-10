@@ -142,6 +142,34 @@ public class TupleSerializerTests
     }
 
     [Fact]
+    public void Deserialize_TruncatedInput_ShouldNameWhatWasBeingRead()
+    {
+        var intSchema = new Schema([new ColumnDef("i", DataType.Int32, IsNullable: false)]);
+        var stringSchema = new Schema([new ColumnDef("s", DataType.String, IsNullable: false)]);
+
+        Action noBitmap = () => TupleSerializer.Deserialize(Array.Empty<byte>(), intSchema);
+        Action shortInt = () => TupleSerializer.Deserialize(new byte[] { 0, 1, 2 }, intSchema);
+        Action shortLength = () => TupleSerializer.Deserialize(new byte[] { 0, 1 }, stringSchema);
+
+        noBitmap.Should().Throw<CorruptedPageException>()
+            .WithMessage("*expected at least 1 bytes for NullBitmap, got 0*");
+        shortInt.Should().Throw<CorruptedPageException>()
+            .WithMessage("*while reading Int32 column 'i'*");
+        shortLength.Should().Throw<CorruptedPageException>()
+            .WithMessage("*while reading String length for column 's'*");
+    }
+
+    [Fact]
+    public void Deserialize_WithUnknownColumnTypeInSchema_ShouldThrowCorruptedPage()
+    {
+        var schema = new Schema([new ColumnDef("a", (DataType)99, IsNullable: false)]);
+
+        Action act = () => TupleSerializer.Deserialize(new byte[] { 0 }, schema);
+
+        act.Should().Throw<CorruptedPageException>().WithMessage("*Unsupported column type 99 in schema*");
+    }
+
+    [Fact]
     public void Deserialize_CorruptedBooleanByte_ThrowsCorruptedPageException()
     {
         var schema = new Schema([new ColumnDef("flag", DataType.Boolean, IsNullable: false)]);

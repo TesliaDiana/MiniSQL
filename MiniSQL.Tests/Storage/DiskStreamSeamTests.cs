@@ -129,6 +129,17 @@ public class DiskStreamSeamTests
     }
 
     [Fact]
+    public void ReadPage_AfterDispose_ShouldReportDisposedBeforeCheckingTheBuffer()
+    {
+        var disk = new DiskStorageManager(new TrickleStream(Pages(1), maxChunk: 100), "x");
+        disk.Dispose();
+
+        Action act = () => disk.ReadPage(0, new byte[10]);
+
+        act.Should().Throw<ObjectDisposedException>();
+    }
+
+    [Fact]
     public void Constructors_ShouldRejectBlankPathAndNullStream()
     {
         Action blank = () => _ = new DiskStorageManager("   ");

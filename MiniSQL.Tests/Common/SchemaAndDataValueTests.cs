@@ -89,4 +89,22 @@ public class SchemaAndDataValueTests
         blank.Should().Throw<ArgumentException>().WithMessage("*Column name cannot be empty*");
         (column with { Name = " b " }).Name.Should().Be("b");
     }
+
+    [Fact]
+    public void ColumnDef_Deconstruct_ShouldReturnNameTypeAndNullability()
+    {
+        var (name, type, isNullable) = new ColumnDef(" id ", DataType.Int32, IsNullable: false);
+
+        name.Should().Be("id");
+        type.Should().Be(DataType.Int32);
+        isNullable.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Schema_NullColumns_ShouldBeRejectedByItsOwnGuard()
+    {
+        Action act = () => _ = new Schema(null!);
+
+        act.Should().Throw<ArgumentNullException>().Where(e => e.ParamName == "columns");
+    }
 }
