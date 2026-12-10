@@ -27,6 +27,21 @@ public class WriteFailureTests
         "SELECT * FROM t ORDER BY id"
     ];
 
+    private static int CountWorkloadWrites()
+    {
+        var disk = new SpyDisk();
+        using var db = DatabaseEngine.Open(disk, poolSize: 3);
+        Seed(db);
+        int before = disk.WriteCalls;
+
+        foreach (string sql in Workload)
+        {
+            db.Query(sql);
+        }
+
+        return disk.WriteCalls - before;
+    }
+
     /// <summary>
     /// Для кожного k збій запису починається з k-го запису сторінки під час інструкцій.
     /// Рушій має кидати лише MiniSqlException і лишатися робочим, коли диск знову справний.
@@ -35,7 +50,11 @@ public class WriteFailureTests
     [Fact]
     public void WriteFailureAtEveryPosition_ShouldOnlyThrowMiniSqlExceptions_AndKeepEngineUsable()
     {
-        for (int k = 0; k <= 60; k++)
+        // Сценарій робить лише ~20 записів сторінок: позиції далі за кінець нічого не перевіряють
+        int totalWrites = CountWorkloadWrites();
+        totalWrites.Should().BeGreaterThan(10);
+
+        for (int k = 0; k <= totalWrites; k++)
         {
             var disk = new SpyDisk();
             var db = DatabaseEngine.Open(disk, poolSize: 3);
