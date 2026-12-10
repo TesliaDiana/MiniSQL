@@ -1,4 +1,5 @@
 using MiniSQL.Core.Common;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MiniSQL.Core.Engine;
 
@@ -26,6 +27,7 @@ public sealed class QueryResult
 
     public string Message { get; }
 
+    [MemberNotNullWhen(true, nameof(Schema))]
     public bool IsQuery => Schema is not null;
 
     public static QueryResult ForQuery(Schema schema, IReadOnlyList<Tuple> rows)

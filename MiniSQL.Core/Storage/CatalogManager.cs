@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using MiniSQL.Core.Common;
 using MiniSQL.Core.Exceptions;
@@ -95,7 +96,7 @@ public sealed class CatalogManager : ITableCatalog
         return !string.IsNullOrWhiteSpace(tableName) && _tables.ContainsKey(tableName);
     }
 
-    public bool TryGetTable(string tableName, out TableMetadata? metadata)
+    public bool TryGetTable(string tableName, [NotNullWhen(true)] out TableMetadata? metadata)
     {
         if (string.IsNullOrWhiteSpace(tableName))
         {
@@ -108,7 +109,7 @@ public sealed class CatalogManager : ITableCatalog
 
     public TableMetadata GetTable(string tableName)
     {
-        if (!TryGetTable(tableName, out var metadata) || metadata is null)
+        if (!TryGetTable(tableName, out var metadata))
         {
             throw new ExecutionException($"Table '{tableName}' does not exist.");
         }

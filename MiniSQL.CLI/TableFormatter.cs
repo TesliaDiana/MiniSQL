@@ -27,7 +27,7 @@ public static class TableFormatter
             return result.Message;
         }
 
-        var schema = result.Schema!;
+        var schema = result.Schema;
         int columnCount = schema.Count;
 
         var headers = new string[columnCount];

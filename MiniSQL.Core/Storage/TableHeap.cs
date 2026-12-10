@@ -1,5 +1,6 @@
 using MiniSQL.Core.Common;
 using MiniSQL.Core.Exceptions;
+using System.Diagnostics.CodeAnalysis;
 
 namespace MiniSQL.Core.Storage;
 
@@ -73,7 +74,7 @@ public sealed class TableHeap
         return InsertSerializedTuple(buffer);
     }
 
-    internal bool TryGetTuple(RecordId rid, out Tuple? tuple)
+    internal bool TryGetTuple(RecordId rid, [NotNullWhen(true)] out Tuple? tuple)
     {
         var frame = _bufferPool.FetchPage(rid.PageId);
         try
@@ -96,7 +97,7 @@ public sealed class TableHeap
 
     internal Tuple GetTuple(RecordId rid)
     {
-        if (!TryGetTuple(rid, out var tuple) || tuple is null)
+        if (!TryGetTuple(rid, out var tuple))
         {
             throw new StorageException($"Tuple at {rid} does not exist or was deleted.");
         }
