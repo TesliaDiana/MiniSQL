@@ -158,7 +158,7 @@ public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
             DataType.Int32 => _intValue.ToString(CultureInfo.InvariantCulture),
             DataType.String => $"'{_stringValue}'",
             DataType.Boolean => _boolValue ? "TRUE" : "FALSE",
-            DataType.Double => _doubleValue.ToString("G", CultureInfo.InvariantCulture)
+            DataType.Double => _doubleValue.ToString(CultureInfo.InvariantCulture)
         };
     }
 }

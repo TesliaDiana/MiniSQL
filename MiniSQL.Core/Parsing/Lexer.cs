@@ -126,8 +126,7 @@ public sealed class Lexer
             // Однорядковий коментар: -- ...
             if (Current == '-' && PeekNext() == '-')
             {
-                Advance();
-                Advance();
+                // Обидва '-' теж не є переносом рядка, тож цикл пропустить їх разом з рештою коментаря
                 while (!IsAtEnd && Current != '\n' && Current != '\r')
                 {
                     Advance();
