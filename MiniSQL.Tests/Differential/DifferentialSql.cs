@@ -141,12 +141,17 @@ internal static class DifferentialSql
         return $"({left} {Cmp(rng)} {right})";
     }
 
-    private static string FlagPredicate(Random rng, string flagColumn) => rng.Next(4) switch
+    private static readonly string[] RelationalOps = ["<", "<=", ">", ">="];
+
+    private static string FlagPredicate(Random rng, string flagColumn, Cols cols) => rng.Next(5) switch
     {
         0 => flagColumn,
         1 => $"(NOT {flagColumn})",
         2 => $"({flagColumn} = TRUE)",
-        _ => $"({flagColumn} <> FALSE)"
+        3 => $"({flagColumn} <> FALSE)",
+        // Без дужок навколо порівняння: перевіряє, що = / <> зв'язують слабше за < <= > >= (як у SQLite)
+        _ => $"({flagColumn} {(rng.Next(2) == 0 ? "=" : "<>")} {Num(rng, 1, cols, true)} " +
+             $"{RelationalOps[rng.Next(RelationalOps.Length)]} {Num(rng, 1, cols, true)})"
     };
 
     private static string Bool(Random rng, int depth, Cols cols)
@@ -164,7 +169,7 @@ internal static class DifferentialSql
                 return TextPredicate(rng, cols);
             case 4:
                 return cols.Bools.Length > 0
-                    ? FlagPredicate(rng, RandomOf(rng, cols.Bools))
+                    ? FlagPredicate(rng, RandomOf(rng, cols.Bools), cols)
                     : $"({Num(rng, 1, cols, true)} {Cmp(rng)} {Num(rng, 1, cols, true)})";
             case 5:
             case 6:

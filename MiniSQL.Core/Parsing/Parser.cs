@@ -6,7 +6,8 @@ namespace MiniSQL.Core.Parsing;
 
 /// <summary>
 /// Рекурсивний спадний парсер SQL-інструкцій із Pratt-парсингом виразів (Binding Power).
-/// Пріоритети (від найнижчого): OR -> AND -> NOT -> порівняння та IS [NOT] NULL -> (+, -) -> (*, /) -> унарні (+, -).
+/// Пріоритети (від найнижчого): OR -> AND -> NOT -> (=, !=, <>, IS [NOT] NULL) 
+/// -> (<, <=, >, >=) -> (+, -) -> (*, /) -> унарні (+, -).
 /// </summary>
 public sealed class Parser
 {
@@ -16,7 +17,8 @@ public sealed class Parser
     private const int BpOr = 1;
     private const int BpAnd = 3;
     private const int BpNot = 5;
-    private const int BpComparison = 7;
+    private const int BpEquality = 7;   // =, !=, <>, IS [NOT] NULL
+    private const int BpRelational = 8; // <, <=, >, >= (зв'язують сильніше за =, як у SQLite)
     private const int BpAdditive = 9;
     private const int BpMultiplicative = 11;
     private const int BpUnary = 13;
@@ -496,7 +498,7 @@ public sealed class Parser
                 // IS [NOT] NULL — постфіксний оператор із пріоритетом порівняння
                 if (Current.Type == TokenType.Is)
                 {
-                    if (BpComparison < minBp)
+                    if (BpEquality < minBp)
                     {
                         break;
                     }
@@ -571,12 +573,12 @@ public sealed class Parser
         {
             case TokenType.Or: op = BinaryOperator.Or; bindingPower = BpOr; return true;
             case TokenType.And: op = BinaryOperator.And; bindingPower = BpAnd; return true;
-            case TokenType.Equal: op = BinaryOperator.Equal; bindingPower = BpComparison; return true;
-            case TokenType.NotEqual: op = BinaryOperator.NotEqual; bindingPower = BpComparison; return true;
-            case TokenType.Less: op = BinaryOperator.Less; bindingPower = BpComparison; return true;
-            case TokenType.LessOrEqual: op = BinaryOperator.LessOrEqual; bindingPower = BpComparison; return true;
-            case TokenType.Greater: op = BinaryOperator.Greater; bindingPower = BpComparison; return true;
-            case TokenType.GreaterOrEqual: op = BinaryOperator.GreaterOrEqual; bindingPower = BpComparison; return true;
+            case TokenType.Equal: op = BinaryOperator.Equal; bindingPower = BpEquality; return true;
+            case TokenType.NotEqual: op = BinaryOperator.NotEqual; bindingPower = BpEquality; return true;
+            case TokenType.Less: op = BinaryOperator.Less; bindingPower = BpRelational; return true;
+            case TokenType.LessOrEqual: op = BinaryOperator.LessOrEqual; bindingPower = BpRelational; return true;
+            case TokenType.Greater: op = BinaryOperator.Greater; bindingPower = BpRelational; return true;
+            case TokenType.GreaterOrEqual: op = BinaryOperator.GreaterOrEqual; bindingPower = BpRelational; return true;
             case TokenType.Plus: op = BinaryOperator.Add; bindingPower = BpAdditive; return true;
             case TokenType.Minus: op = BinaryOperator.Subtract; bindingPower = BpAdditive; return true;
             case TokenType.Star: op = BinaryOperator.Multiply; bindingPower = BpMultiplicative; return true;

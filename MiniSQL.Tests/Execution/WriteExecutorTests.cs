@@ -82,6 +82,21 @@ public sealed class WriteExecutorTests : IDisposable
         _catalog.TableExists("d").Should().BeFalse();
     }
 
+    [Fact]
+    public void Select_ChainedEqualityAndOrdering_ShouldMatchSqliteReading()
+    {
+        Exec("CREATE TABLE b (id INT NOT NULL, x BOOL, y BOOL, z BOOL)");
+        Exec("INSERT INTO b VALUES (0, FALSE, FALSE, FALSE), (1, FALSE, FALSE, TRUE), (2, FALSE, TRUE, FALSE), " +
+             "(3, FALSE, TRUE, TRUE), (4, TRUE, FALSE, FALSE), (5, TRUE, FALSE, TRUE), " +
+             "(6, TRUE, TRUE, FALSE), (7, TRUE, TRUE, TRUE)");
+
+        Select("SELECT id FROM b WHERE x = y < z ORDER BY id").Should().Equal(T(0), T(2), T(3), T(5));
+
+        Exec("CREATE TABLE f (id INT NOT NULL, f BOOL, n INT)");
+        Exec("INSERT INTO f VALUES (1, TRUE, 5), (2, FALSE, 5), (3, TRUE, 0), (4, FALSE, 0)");
+        Select("SELECT id FROM f WHERE f = n > 1 ORDER BY id").Should().Equal(T(1), T(4));
+    }
+
     // ---------- INSERT ----------
 
     [Fact]

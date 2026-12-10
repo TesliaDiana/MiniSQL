@@ -353,4 +353,22 @@ public sealed class ParserTests
         Action act = () => Parser.Parse(sql);
         act.Should().Throw<SqlSyntaxException>().WithMessage("*out of range*");
     }
+
+    [Fact]
+    public void Parse_EqualityBindsLooserThanOrdering_LikeSqlite()
+    {
+        static ColumnReferenceExpression C(string name) => new(null, name);
+
+        var stmt = Parser.Parse("SELECT * FROM t WHERE x = y < z AND a <> b >= c")
+            .Should().BeOfType<SelectStatement>().Subject;
+
+        var expected = new BinaryExpression(
+            new BinaryExpression(C("x"), BinaryOperator.Equal,
+                new BinaryExpression(C("y"), BinaryOperator.Less, C("z"))),
+            BinaryOperator.And,
+            new BinaryExpression(C("a"), BinaryOperator.NotEqual,
+                new BinaryExpression(C("b"), BinaryOperator.GreaterOrEqual, C("c"))));
+
+        stmt.WhereClause.Should().Be(expected);
+    }
 }
