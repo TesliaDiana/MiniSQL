@@ -102,7 +102,7 @@ public sealed class BufferPoolManager : IDisposable
         }
     }
 
-    public void FlushPage(uint pageId)
+    internal void FlushPage(uint pageId)
     {
         ThrowIfDisposed();
 

@@ -73,7 +73,7 @@ public sealed class TableHeap
         return InsertSerializedTuple(buffer);
     }
 
-    public bool TryGetTuple(RecordId rid, out Tuple? tuple)
+    internal bool TryGetTuple(RecordId rid, out Tuple? tuple)
     {
         var frame = _bufferPool.FetchPage(rid.PageId);
         try
@@ -94,7 +94,7 @@ public sealed class TableHeap
         }
     }
 
-    public Tuple GetTuple(RecordId rid)
+    internal Tuple GetTuple(RecordId rid)
     {
         if (!TryGetTuple(rid, out var tuple) || tuple is null)
         {

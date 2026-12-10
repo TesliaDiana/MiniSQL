@@ -25,7 +25,7 @@ public sealed class Tuple : IEquatable<Tuple>
 
     public bool IsNull(int index) => _values[index].IsNull;
 
-    public Tuple Project(IReadOnlyList<int> columnIndices)
+    internal Tuple Project(IReadOnlyList<int> columnIndices)
     {
         var projected = new DataValue[columnIndices.Count];
         for (int i = 0; i < columnIndices.Count; i++)

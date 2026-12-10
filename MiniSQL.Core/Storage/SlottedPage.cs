@@ -93,7 +93,7 @@ public readonly ref struct SlottedPage
     public int DirectoryEnd => HeaderSize + SlotCount * SlotSize;
     public int ContiguousFreeSpace => FreeSpacePointer - DirectoryEnd;
 
-    public int LiveTupleCount
+    internal int LiveTupleCount
     {
         get
         {
@@ -193,7 +193,7 @@ public readonly ref struct SlottedPage
         return true;
     }
 
-    public ReadOnlySpan<byte> GetTupleBytes(ushort slotId)
+    internal ReadOnlySpan<byte> GetTupleBytes(ushort slotId)
     {
         if (!TryGetTupleBytes(slotId, out var bytes))
         {
