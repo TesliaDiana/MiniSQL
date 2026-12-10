@@ -46,12 +46,26 @@ public sealed class WriteNegativeTests : IDisposable
     [InlineData("DELETE FROM t WHERE v / 0 = 1", "*Division by zero*")]
     [InlineData("DELETE FROM t WHERE s > 5", "*Cannot apply operator*")]
     [InlineData("DELETE FROM ghost", "*does not exist*")]
+    [InlineData("INSERT INTO ghost VALUES (1)", "*does not exist*")]
+    // Збій на ДРУГОМУ рядку: «таблиця без змін» перевіряє, що рядок 1 не встиг записатися
+    [InlineData("UPDATE t SET v = 5 / (id - 2)", "*Division by zero*")]
+    [InlineData("UPDATE t SET id = v", "*cannot be NULL*")]
+    [InlineData("DELETE FROM t WHERE 10 / (id - 2) < 0", "*Division by zero*")]
+
     public void FailingWrite_ShouldThrowExecutionException_AndLeaveTableUntouched(string sql, string message)
     {
         Action act = () => _db.Query(sql);
 
         act.Should().Throw<ExecutionException>().WithMessage(message);
         Rows().Should().Equal(Original());
+    }
+
+    [Fact]
+    public void Select_WithUnknownColumn_ShouldThrowExecutionExceptionNamingTheColumn()
+    {
+        Action act = () => _db.Query("SELECT nope FROM t");
+
+        act.Should().Throw<ExecutionException>().WithMessage("*'nope' does not exist*");
     }
 
     [Fact]

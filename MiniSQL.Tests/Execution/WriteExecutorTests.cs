@@ -123,6 +123,15 @@ public sealed class WriteExecutorTests : IDisposable
         Select("SELECT ps.* FROM ps ORDER BY 2 DESC").Should().Equal(T(1, 30), T(3, 20), T(2, 10));
     }
 
+    [Fact]
+    public void Select_LimitWithoutOrderBy_ShouldStopScanningBeforeALaterFailingRow()
+    {
+        Exec("CREATE TABLE lz (a INT)");
+        Exec("INSERT INTO lz VALUES (5), (0)");
+
+        Select("SELECT a FROM lz WHERE 10 / a > 0 LIMIT 1").Should().Equal(T(5));
+    }
+
     // ---------- INSERT ----------
 
     [Fact]
