@@ -78,4 +78,15 @@ public class SchemaAndDataValueTests
 
         act.Should().Throw<ExecutionException>();
     }
+
+    [Fact]
+    public void ColumnDef_WithExpression_ShouldValidateAndTrimTheName()
+    {
+        var column = new ColumnDef("a", DataType.Int32);
+
+        Action blank = () => _ = column with { Name = "  " };
+
+        blank.Should().Throw<ArgumentException>().WithMessage("*Column name cannot be empty*");
+        (column with { Name = " b " }).Name.Should().Be("b");
+    }
 }
