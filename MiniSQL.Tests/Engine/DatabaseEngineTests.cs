@@ -86,6 +86,30 @@ public sealed class DatabaseEngineTests : IDisposable
     }
 
     [Fact]
+    public void Query_CommandMessages_ShouldNameTheTableAndTheRowCount()
+    {
+        using var db = OpenDb();
+
+        db.Query("CREATE TABLE t (id INT NOT NULL)").Message.Should().Be("Table 't' created.");
+        db.Query("INSERT INTO t VALUES (1), (2)").Message.Should().Be("2 row(s) inserted.");
+        db.Query("UPDATE t SET id = id + 1").Message.Should().Be("2 row(s) updated.");
+        db.Query("DELETE FROM t WHERE id = 2").Message.Should().Be("1 row(s) deleted.");
+        db.Query("DROP TABLE t").Message.Should().Be("Table 't' dropped.");
+    }
+
+    [Fact]
+    public void Dispose_CalledTwice_ShouldDisposeTheDiskOnlyOnce()
+    {
+        var disk = new SpyDisk();
+        var db = DatabaseEngine.Open(disk, poolSize: 4);
+
+        db.Dispose();
+        db.Dispose();
+
+        disk.DisposeCalls.Should().Be(1);
+    }
+
+    [Fact]
     public void DataChanges_ShouldPersistAcrossReopen_ForUpdateDeleteAndDrop()
     {
         using (var db = OpenDb())

@@ -13,6 +13,7 @@ internal sealed class SpyDisk : IDiskManager
 
     public int FlushCalls { get; private set; }
     public int WriteCalls { get; private set; }
+    public int DisposeCalls { get; private set; }
     public bool FailReads { get; set; }
     public bool IsDisposed { get; private set; }
 
@@ -61,6 +62,7 @@ internal sealed class SpyDisk : IDiskManager
 
     public void Dispose()
     {
+        DisposeCalls++;
         IsDisposed = true;
         _inner.Dispose();
     }

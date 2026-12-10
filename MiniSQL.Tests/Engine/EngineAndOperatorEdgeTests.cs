@@ -42,9 +42,9 @@ public sealed class EngineAndOperatorEdgeTests : IDisposable
         Action script = () => db.ExecuteScript(null!);
         Action callback = () => db.ExecuteScript("SELECT 1 FROM t", null!);
 
-        query.Should().Throw<ArgumentNullException>();
-        script.Should().Throw<ArgumentNullException>();
-        callback.Should().Throw<ArgumentNullException>();
+        query.Should().Throw<ArgumentNullException>().Where(e => e.ParamName == "sql");
+        script.Should().Throw<ArgumentNullException>().Where(e => e.ParamName == "sql");
+        callback.Should().Throw<ArgumentNullException>().Where(e => e.ParamName == "onResult");
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed class EngineAndOperatorEdgeTests : IDisposable
         Action callback = () => db.ExecuteScript("SELECT 1 FROM t", _ => { });
 
         tables.Should().Throw<ObjectDisposedException>();
-        flush.Should().Throw<ObjectDisposedException>();
+        flush.Should().Throw<ObjectDisposedException>().Where(e => e.ObjectName.Contains("DatabaseEngine"));
         script.Should().Throw<ObjectDisposedException>();
         callback.Should().Throw<ObjectDisposedException>();
     }

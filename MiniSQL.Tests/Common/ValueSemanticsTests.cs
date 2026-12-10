@@ -129,7 +129,7 @@ public class ValueSemanticsTests
         Action nullArray = () => new Tuple((DataValue[])null!);
         Action nullEnumerable = () => new Tuple((IEnumerable<DataValue>)null!);
         nullArray.Should().Throw<ArgumentNullException>();
-        nullEnumerable.Should().Throw<ArgumentNullException>();
+        nullEnumerable.Should().Throw<ArgumentNullException>().Where(e => e.ParamName == "values");
     }
 
     // ---------- Schema ----------
