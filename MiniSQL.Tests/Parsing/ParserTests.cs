@@ -224,6 +224,19 @@ public sealed class ParserTests
     [InlineData("SELECT * FROM t WHERE a IS 5", "Expected 'NULL' after 'IS'")]
     [InlineData("SELECT * FROM t LIMIT abc", "Expected non-negative integer")]
     [InlineData("SELECT * FROM t extra_garbage", "Unexpected token")]
+    [InlineData("CREATE TABLE t (a VARCHAR(x))", "Expected positive integer length for VARCHAR")]
+    [InlineData("CREATE TABLE t (a VARCHAR(5, b INT)", "Expected ')' after VARCHAR length")]
+    [InlineData("CREATE TABLE t (a FOO)", "Expected column data type, got 'FOO'")]
+    [InlineData("DROP t", "Expected 'TABLE' after 'DROP'")]
+    [InlineData("DROP TABLE", "Expected table name, got 'end of input'")]
+    [InlineData("INSERT INTO t (1) VALUES (1)", "Expected column name, got '1'")]
+    [InlineData("INSERT INTO t (a VALUES (1)", "Expected ')' after column list")]
+    [InlineData("SELECT * FROM t OFFSET abc", "Expected non-negative integer after 'OFFSET'")]
+    [InlineData("SELECT a AS FROM t", "Expected column alias, got 'FROM'")]
+    [InlineData("SELECT 99999999999999999999 FROM t", "Integer literal '99999999999999999999' is out of Int64 range")]
+    [InlineData("SELECT ; FROM t", "Expected expression, got ';'")]
+    [InlineData("SELECT != 1 FROM t", "Expected expression, got '!='")]
+
     public void Parse_InvalidSql_ShouldThrowSqlSyntaxException(string sql, string expectedMessage)
     {
         Action act = () => Parser.Parse(sql);
