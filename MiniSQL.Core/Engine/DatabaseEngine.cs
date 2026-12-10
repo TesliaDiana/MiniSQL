@@ -43,6 +43,7 @@ public sealed class DatabaseEngine : IDisposable
 
     /// <summary>
     /// Відкриває існуючий файл БД або створює новий (порожній файл ініціалізується каталогом на Page 0).
+    /// Відсутні каталоги шляху створюються; помилково введений шлях дає нову порожню БД, а не помилку.
     /// </summary>
     public static DatabaseEngine Open(string filePath, int poolSize = DefaultPoolSize) =>
         Open(new DiskStorageManager(filePath), poolSize);

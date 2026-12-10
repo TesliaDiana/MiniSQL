@@ -12,6 +12,10 @@ public abstract record BoundExpression(DataType? ResultType);
 public sealed record BoundLiteralExpression(DataValue Value)
     : BoundExpression(Value.Type);
 
+/// <param name="ColumnIndex">
+/// Індекс у рядку, який бачить вираз: для SELECT із JOIN це об'єднаний рядок
+/// "головна таблиця + JOIN-таблиці", для INSERT/UPDATE/DELETE це рядок однієї таблиці.
+/// </param>
 public sealed record BoundColumnExpression(
     int ColumnIndex,
     string ColumnName,

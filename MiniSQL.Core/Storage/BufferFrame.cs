@@ -2,9 +2,9 @@ namespace MiniSQL.Core.Storage;
 
 public sealed class BufferFrame
 {
-    public uint PageId { get; set; } = EngineConstants.InvalidPageId;
-    public int PinCount { get; set; }
-    public bool IsDirty { get; set; }
+    internal uint PageId { get; set; } = EngineConstants.InvalidPageId;
+    internal int PinCount { get; set; }
+    internal bool IsDirty { get; set; }
     public byte[] Data { get; } = new byte[EngineConstants.PageSize];
 
     internal void Reset(uint pageId)

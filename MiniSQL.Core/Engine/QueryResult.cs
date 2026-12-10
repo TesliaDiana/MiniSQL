@@ -40,6 +40,7 @@ public sealed class QueryResult
 
     public static QueryResult ForCommand(int rowsAffected, string message)
     {
+        ArgumentOutOfRangeException.ThrowIfNegative(rowsAffected);
         return new QueryResult(null, Array.Empty<Tuple>(), rowsAffected, message);
     }
 }

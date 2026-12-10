@@ -98,6 +98,14 @@ public sealed class EngineAndOperatorEdgeTests : IDisposable
     }
 
     [Fact]
+    public void QueryResult_ForCommand_ShouldRejectNegativeRowsAffected()
+    {
+        Action act = () => QueryResult.ForCommand(-5, "x");
+
+        act.Should().Throw<ArgumentOutOfRangeException>();
+    }
+
+    [Fact]
     public void ReadAll_ShouldCloseOperatorEvenWhenNextThrows_AndRejectNull()
     {
         var op = new ThrowingOperator();

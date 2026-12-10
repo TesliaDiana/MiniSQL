@@ -7,7 +7,7 @@ public sealed class Tuple : IEquatable<Tuple>
     public IReadOnlyList<DataValue> Values => _values;
     public int Length => _values.Length;
     public DataValue this[int index] => _values[index];
-    public byte[] NullBitmap { get; }
+    internal byte[] NullBitmap { get; }
 
     public Tuple(IEnumerable<DataValue> values)
     {
