@@ -159,6 +159,7 @@ scripts/             допоміжні скрипти (аналіз мутан�
 ```
 dotnet test                                  # усі тести
 dotnet test --filter "Category!=Slow"        # без повільних (фазз рушія, диференційний тест)
+MINISQL_DIFF_SEEDS=2000 dotnet test --filter "FullyQualifiedName~Differential"   # довший диференційний прогін (Git Bash, Linux, macOS) у PowerShell спершу $env:MINISQL_DIFF_SEEDS=2000
 ```
 
 Кількість тестів дивіться у виводі dotnet test: число в README швидко застаріває.
