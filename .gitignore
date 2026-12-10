@@ -18,4 +18,5 @@ coverage-report/
 # Тимчасові файли баз даних, створені під час локальних запусків
 *.db
 
-survivors.txt
+survivors*.txt
+stryker-*.log

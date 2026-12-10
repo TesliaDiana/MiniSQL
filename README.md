@@ -171,18 +171,18 @@ MINISQL_DIFF_SEEDS=2000 dotnet test --filter "FullyQualifiedName~Differential"  
 | Fuzzing | детерміновані seed-и | `Fuzzing/`: сторінки, кортежі, каталог, лексер/парсер, файли БД, випадкове навантаження на рушій |
 | Ін'єкція збоїв | `SpyDisk.FailWritesAfter` | `Fuzzing/WriteFailureTests`: збій запису сторінки на кожній позиції запису, яку робить сценарій INSERT/UPDATE/DELETE; рушій кидає лише `MiniSqlException` (або `IOException`, якщо збій дає файлова система) і лишається робочим |
 | Диференційне | `Microsoft.Data.Sqlite` | `Differential/`: випадкові сценарії порівнюються з SQLite, при розбіжності скрипт автоматично мінімізується |
-| Мутаційне | Stryker.NET 5.1.0 | `stryker-config.json`, тести-вбивці мутантів лежать поруч із тестами своїх класів |
+| Мутаційне | Stryker.NET 4.8.1 | `stryker-config.json`, тести-вбивці мутантів лежать поруч із тестами своїх класів |
 
 ### Метрики якості
 
 | Метрика | Ціль | Результат |
 |---|---|---|
-| Покриття рядків (`MiniSQL.Core`) | > 90 % | **98,5 %** (3326 із 3376) |
-| Покриття гілок | > 90 % | **95,9 %** (1288 із 1324) |
-| Mutation Score | ≥ 85 % | **96,24 %** (1513 вбито, 23 таймаути, 56 вижило, 4 без покриття, із 1592 оцінених мутантів) |
+| Покриття рядків (`MiniSQL.Core`) | > 90 % | **98,7 %** (3379 із 3421) |
+| Покриття гілок | > 90 % | **96,1 %** (1312 із 1364) |
+| Mutation Score | ≥ 85 % | **96,57 %** (1501 вбито, 48 таймаутів, 51 вижив, 4 без покриття, із 1604 оцінених мутантів) |
 | Cache Hit Ratio LRU на гарячих даних | > 85 % | **89,2 % – 99,0 %** (перевіряється тестом `BufferPoolHitRatioTests`) |
 
-Мутаційний бал вище отримано з конфігурацією `stryker-config.json`: рядкові мутанти (`ignore-mutations: ["string"]`, майже всі змінюють лише текст повідомлень про помилки) і повільні тести (`Category=Slow`) виключені. З рядковими мутантами та повільними тестами бал нижчий (≈ 91 %), без рядкових мутантів ≈ 96 %.
+Mutation Score вище виміряно конфігурацією `stryker-config.json` (без рядкових мутантів і без повільних тестів). Конфігурація `stryker-config.full.json` (рівень Complete, рядкові мутанти й повільні тести включено) дає **97,14 %** (1679 вбито, 188 таймаутів, 29 вижило, 26 без покриття, із 1922 оцінених). Обидва запуски: Stryker.NET 4.8.1.
 
 Живі мутанти (56 вижило й 4 без покриття) еквівалентні, тобто не змінюють спостережуваної поведінки, або недосяжні. Їх можна розбити на такі групи:
 
@@ -195,7 +195,7 @@ MINISQL_DIFF_SEEDS=2000 dotnet test --filter "FullyQualifiedName~Differential"  
 - невикористані приватні поля `DataValue` (`_boolValue` для не-булевих значень) та параметр `encoderShouldEmitUTF8Identifier`;
 - взаємозамінні форми виразів: `a ?? b` проти `b ?? a`, коли один операнд `null`; `||` проти `&&` після `TryGet…`, де вихідний об'єкт при `false` завжди `null`.
 
-Не покрито 50 рядків із 3376 (деталі в `coverage-report/index.html`). Stryker у безпечному режимі пропустив мутанти в п'яти методах (`TableHeap.InsertSerializedTuple`, `CatalogManager.CreateTable`, `DropTable`, `LoadCatalogFromBuffer`, `ExpressionEvaluator.EvaluateComparison`): після його перетворень вони не компілюються. Ці методи покриті тестами, але в Mutation Score не враховані.
+Не покрито 42 рядки із 3421 (деталі в `coverage-report/index.html`). Stryker у безпечному режимі пропустив мутанти в п'яти методах (`TableHeap.InsertSerializedTuple`, `CatalogManager.CreateTable`, `DropTable`, `LoadCatalogFromBuffer`, `ExpressionEvaluator.EvaluateComparison`): після його перетворень вони не компілюються. Ці методи покриті тестами, але в Mutation Score не враховані.
 
 Покриття та мутаційний аналіз:
 
@@ -207,6 +207,8 @@ dotnet reportgenerator -reports:"TestResults/*/coverage.cobertura.xml" -targetdi
 cd MiniSQL.Tests
 dotnet stryker
 ```
+
+Stryker.NET 4.8.1 з маніфесту інструментів перевірено з .NET 9 SDK. З .NET 10 SDK ця версія зупиняється з `System.FormatException`, а 5.1.0 на .NET 9 SDK не встановлюється (`DotnetToolSettings.xml was not found`). Для .NET 10 SDK запускайте 5.1.0 поза маніфестом.
 
 Перед повторним запуском покриття видаляйте `TestResults` і `coverage-report`, інакше звіти зіллються. `scripts/list-survivors.ps1` виводить мутантів, що вижили: `powershell -ExecutionPolicy Bypass -File scripts/list-survivors.ps1`.
 
