@@ -25,6 +25,25 @@ public sealed class StateAndLifecycleTests
         db.Query("SELECT a FROM t").Rows.Should().Equal(T(2));
     }
 
+    [Fact]
+    public void DropTable_WhenPersistingPageZeroFails_ShouldKeepTheTable()
+    {
+        var disk = new SpyDisk();
+        using var db = DatabaseEngine.Open(disk, poolSize: 3);
+        db.Query("CREATE TABLE t (id INT NOT NULL, s TEXT)");
+        string pad = new('p', 1000); // по 4 рядки на сторінку: 12 рядків це 3 сторінки
+        db.Query("INSERT INTO t VALUES " + string.Join(", ", Enumerable.Range(1, 12).Select(i => $"({i}, '{pad}')")));
+        db.Query("UPDATE t SET id = id"); // бруднить сторінки таблиці й витісняє Page 0 з пулу з трьох сторінок
+        disk.FailWritesAfter = disk.WriteCalls; // наступний запис сторінки впаде
+
+        Action drop = () => db.Query("DROP TABLE t");
+
+        drop.Should().Throw<StorageException>().WithMessage("*injected write failure*");
+        disk.FailWritesAfter = null;
+        db.GetTables().Select(t => t.Name).Should().Equal("t");
+        db.Query("SELECT id FROM t").Rows.Should().HaveCount(12);
+    }
+
     // Виправлення phantom table: CatalogManager.CreateTable прибирає запис, якщо сторінку не виділено
     [Fact]
     public void CreateTable_WhenPageAllocationFails_ShouldLeaveNoTableBehind()
