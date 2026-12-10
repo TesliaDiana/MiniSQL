@@ -102,8 +102,8 @@ public sealed class NullGuardTests : IDisposable
         Action empty = () => new Parser(new List<Token>());
         Action unterminated = () => new Parser(new List<Token> { new Token(TokenType.Select, "SELECT", 1, 1) });
 
-        empty.Should().ThrowExactly<ArgumentException>();
-        unterminated.Should().ThrowExactly<ArgumentException>();
+        empty.Should().ThrowExactly<ArgumentException>().WithMessage("*EndOfFile*");
+        unterminated.Should().ThrowExactly<ArgumentException>().WithMessage("*EndOfFile*");
     }
 
     public void Dispose() => _pool.Dispose();

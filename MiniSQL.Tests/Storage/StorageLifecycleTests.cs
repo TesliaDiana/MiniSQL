@@ -293,8 +293,8 @@ public class StorageMutationTests
         Action delete = () => heap.DeleteTuple(rid);
         Action update = () => heap.UpdateTuple(rid, Text("y"));
 
-        delete.Should().Throw<CorruptedPageException>();
-        update.Should().Throw<CorruptedPageException>();
+        delete.Should().Throw<CorruptedPageException>().WithMessage("*Invalid page type*");
+        update.Should().Throw<CorruptedPageException>().WithMessage("*Invalid page type*");
         AssertFrame(pool, rid.PageId, expectDirty: false);
     }
 
@@ -387,8 +387,8 @@ public class StorageMutationTests
 
             readLarge.Should().NotThrow();
             writeLarge.Should().NotThrow();
-            readSmall.Should().ThrowExactly<ArgumentException>();
-            writeSmall.Should().ThrowExactly<ArgumentException>();
+            readSmall.Should().ThrowExactly<ArgumentException>().WithMessage("*Destination buffer must be at least*");
+            writeSmall.Should().ThrowExactly<ArgumentException>().WithMessage("*Source buffer must be at least*");
         }
         finally
         {

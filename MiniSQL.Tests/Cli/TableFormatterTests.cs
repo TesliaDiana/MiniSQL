@@ -117,6 +117,6 @@ public class TableFormatterTests
 
         Action act = () => TableFormatter.Format(result, maxColumnWidth: 3);
 
-        act.Should().Throw<ArgumentOutOfRangeException>();
+        act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*at least 4*");
     }
 }

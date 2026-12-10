@@ -64,12 +64,12 @@ public class TupleSerializerTests
 
         // Обрізаний буфер
         Action truncated = () => TupleSerializer.Deserialize(validBytes[..^2], schema);
-        truncated.Should().Throw<CorruptedPageException>();
+        truncated.Should().Throw<CorruptedPageException>().WithMessage("*exceeds remaining tuple payload*");
 
         // Зайві байти в кінці
         byte[] withTrailing = [.. validBytes, 0x00];
         Action trailing = () => TupleSerializer.Deserialize(withTrailing, schema);
-        trailing.Should().Throw<CorruptedPageException>();
+        trailing.Should().Throw<CorruptedPageException>().WithMessage("*unexpected trailing bytes*");
 
         // Невалідна UTF-8 послідовність у колонці "name"
         byte[] badUtf8 = (byte[])validBytes.Clone();
@@ -147,7 +147,8 @@ public class TupleSerializerTests
         var schema = new Schema([new ColumnDef("flag", DataType.Boolean, IsNullable: false)]);
         byte[] corrupted = [0x00, 0x02]; // NullBitmap = 0, Boolean byte = 2 (невалідне значення)
 
-        Assert.Throws<CorruptedPageException>(() => TupleSerializer.Deserialize(corrupted, schema));
+        var ex = Assert.Throws<CorruptedPageException>(() => TupleSerializer.Deserialize(corrupted, schema));
+        Assert.Contains("invalid Boolean byte", ex.Message);
     }
 
     [Fact]
@@ -156,7 +157,8 @@ public class TupleSerializerTests
         var schema = new Schema([new ColumnDef("value", DataType.Double, IsNullable: false)]);
         byte[] truncated = [0x00, 0x01, 0x02, 0x03, 0x04]; // лише 4 байти замість 8
 
-        Assert.Throws<CorruptedPageException>(() => TupleSerializer.Deserialize(truncated, schema));
+        var ex = Assert.Throws<CorruptedPageException>(() => TupleSerializer.Deserialize(truncated, schema));
+        Assert.Contains("reading Double column", ex.Message);
     }
 
     [Fact]
@@ -164,8 +166,9 @@ public class TupleSerializerTests
     {
         var schema = new Schema([new ColumnDef("flag", DataType.Boolean, IsNullable: false)]);
         byte[] truncated = [0x00]; // є NullBitmap, але немає байта значення
-
-        Assert.Throws<CorruptedPageException>(() => TupleSerializer.Deserialize(truncated, schema));
+        
+        var ex = Assert.Throws<CorruptedPageException>(() => TupleSerializer.Deserialize(truncated, schema));
+        Assert.Contains("reading Boolean column", ex.Message);
     }
 
     [Fact]

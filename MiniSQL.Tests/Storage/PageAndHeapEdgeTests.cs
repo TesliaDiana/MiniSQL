@@ -23,7 +23,7 @@ public class PageAndHeapEdgeTests
         Action init = () => SlottedPage.Initialize(new byte[100], 1);
         Action load = () => SlottedPage.Load(new byte[100]);
 
-        init.Should().Throw<ArgumentException>();
+        init.Should().Throw<ArgumentException>().WithMessage("*exactly 4096 bytes*");
         load.Should().Throw<CorruptedPageException>().WithMessage("*Invalid page buffer size*");
     }
 
@@ -116,8 +116,8 @@ public class PageAndHeapEdgeTests
         getDeleted.Should().Throw<StorageException>().WithMessage("*empty or out of range*");
         updateDeleted.Should().Throw<StorageException>().WithMessage("*deleted slot*");
         updateMissing.Should().Throw<StorageException>().WithMessage("*out of range*");
-        updateEmpty.Should().Throw<ArgumentException>();
-        insertEmpty.Should().Throw<ArgumentException>();
+        updateEmpty.Should().Throw<ArgumentException>().WithMessage("*cannot be empty*");
+        insertEmpty.Should().Throw<ArgumentException>().WithMessage("*cannot be empty*");
     }
 
     // ---------- TupleSerializer ----------
@@ -182,7 +182,7 @@ public class PageAndHeapEdgeTests
 
         nullPool.Should().Throw<ArgumentNullException>();
         nullSchema.Should().Throw<ArgumentNullException>();
-        invalidPage.Should().Throw<ArgumentException>();
+        invalidPage.Should().Throw<ArgumentException>().WithMessage("*InvalidPageId*");
     }
 
     [Fact]

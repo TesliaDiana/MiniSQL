@@ -68,7 +68,7 @@ public sealed class EngineAndOperatorEdgeTests : IDisposable
     public void Engine_Open_WithInvalidPoolSize_ShouldThrowAndReleaseTheFile()
     {
         Action open = () => DatabaseEngine.Open(_path, poolSize: 0);
-        open.Should().Throw<ArgumentOutOfRangeException>();
+        open.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*greater than zero*");
 
         Action delete = () => File.Delete(_path);
         delete.Should().NotThrow();
@@ -102,7 +102,7 @@ public sealed class EngineAndOperatorEdgeTests : IDisposable
     {
         Action act = () => QueryResult.ForCommand(-5, "x");
 
-        act.Should().Throw<ArgumentOutOfRangeException>();
+        act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*rowsAffected*");
     }
 
     [Fact]

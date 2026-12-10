@@ -39,7 +39,7 @@ public class SchemaAndDataValueTests
     public void DataValue_CompareTo_ShouldThrowOnMismatchedTypes()
     {
         Action act = () => DataValue.FromInt32(1).CompareTo(DataValue.FromString("1"));
-        act.Should().Throw<ExecutionException>();
+        act.Should().Throw<ExecutionException>().WithMessage("*Cannot compare values of types Int32 and String*");
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public class SchemaAndDataValueTests
             new ColumnDef("ID", DataType.String)
         ]);
 
-        act.Should().Throw<ExecutionException>();
+        act.Should().Throw<ExecutionException>().WithMessage("*Duplicate column name*");
     }
 
     [Fact]

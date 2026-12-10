@@ -46,7 +46,7 @@ public class TupleAndNullBitmapTests
             NullBitmap.IsNull(tinyBuffer, 8);
         };
 
-        act.Should().Throw<CorruptedPageException>();
+        act.Should().Throw<CorruptedPageException>().WithMessage("*Column index 8 is out of range*");
     }
 
     [Fact]

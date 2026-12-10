@@ -42,6 +42,12 @@ public sealed class BinderTests : IDisposable
         }
     }
 
+    private void AssertBindFails(StatementNode statement, string messageFragment)
+    {
+        var ex = Assert.Throws<ExecutionException>(() => _binder.Bind(statement));
+        Assert.Contains(messageFragment, ex.Message);
+    }
+
     [Fact]
     public void BindCreateTable_ValidDefinition_MapsTypesToSchema()
     {
@@ -71,7 +77,7 @@ public sealed class BinderTests : IDisposable
             new ColumnDefinitionNode("id", SqlTypeKind.Int, null, IsNullable: false)
         ]);
 
-        Assert.Throws<ExecutionException>(() => _binder.Bind(stmt));
+        AssertBindFails(stmt, "already exists");
     }
 
     [Fact]
@@ -82,13 +88,13 @@ public sealed class BinderTests : IDisposable
             new ColumnDefinitionNode("id", SqlTypeKind.Int, 10, IsNullable: false)
         ]);
 
-        Assert.Throws<ExecutionException>(() => _binder.Bind(stmt));
+        AssertBindFails(stmt, "Length specifier is not supported");
     }
 
     [Fact]
     public void BindDropTable_UnknownTable_ThrowsExecutionException()
     {
-        Assert.Throws<ExecutionException>(() => _binder.Bind(new DropTableStatement("missing")));
+        AssertBindFails(new DropTableStatement("missing"), "does not exist");
     }
 
     [Fact]
@@ -145,7 +151,7 @@ public sealed class BinderTests : IDisposable
                 new LiteralExpression(LiteralKind.Float, 10.5)
             ]]);
 
-        Assert.Throws<ExecutionException>(() => _binder.Bind(stmt));
+        AssertBindFails(stmt, "is NOT NULL and must be specified");
     }
 
     [Fact]
@@ -161,7 +167,7 @@ public sealed class BinderTests : IDisposable
                 new LiteralExpression(LiteralKind.Boolean, true)
             ]]);
 
-        Assert.Throws<ExecutionException>(() => _binder.Bind(stmt));
+        AssertBindFails(stmt, "cannot be NULL");
     }
 
     [Fact]
@@ -224,7 +230,7 @@ public sealed class BinderTests : IDisposable
             "users",
             WhereClause: new ColumnReferenceExpression(null, "id"));
 
-        Assert.Throws<ExecutionException>(() => _binder.Bind(stmt));
+        AssertBindFails(stmt, "must evaluate to Boolean");
     }
 
     [Fact]
@@ -238,7 +244,7 @@ public sealed class BinderTests : IDisposable
                 BinaryOperator.Equal,
                 new LiteralExpression(LiteralKind.Integer, 42)));
 
-        Assert.Throws<ExecutionException>(() => _binder.Bind(stmt));
+        AssertBindFails(stmt, "Cannot apply operator");
     }
 
     [Fact]
@@ -275,7 +281,7 @@ public sealed class BinderTests : IDisposable
                 new AssignmentNode("NAME", new LiteralExpression(LiteralKind.String, "B"))
             ]);
 
-        Assert.Throws<ExecutionException>(() => _binder.Bind(stmt));
+        AssertBindFails(stmt, "assigned more than once");
     }
 
     [Fact]
@@ -407,27 +413,31 @@ public sealed class BinderTests : IDisposable
         CreateOrdersTable();
 
         // Невідома таблиця в JOIN
-        Assert.Throws<ExecutionException>(() => _binder.Bind(new SelectStatement(
+        AssertBindFails(new SelectStatement(
             [new StarSelectItem()], "users",
-            Joins: [new JoinClause("missing", new LiteralExpression(LiteralKind.Boolean, true))])));
+            Joins: [new JoinClause("missing", new LiteralExpression(LiteralKind.Boolean, true))]),
+            "does not exist");
 
         // Та сама таблиця двічі (аліасів немає)
-        Assert.Throws<ExecutionException>(() => _binder.Bind(new SelectStatement(
+        AssertBindFails(new SelectStatement(
             [new StarSelectItem()], "users",
-            Joins: [new JoinClause("users", new LiteralExpression(LiteralKind.Boolean, true))])));
+            Joins: [new JoinClause("users", new LiteralExpression(LiteralKind.Boolean, true))]),
+            "referenced more than once");
 
         // Умова ON не Boolean
-        Assert.Throws<ExecutionException>(() => _binder.Bind(new SelectStatement(
+        AssertBindFails(new SelectStatement(
             [new StarSelectItem()], "users",
-            Joins: [new JoinClause("orders", new ColumnReferenceExpression("users", "id"))])));
+            Joins: [new JoinClause("orders", new ColumnReferenceExpression("users", "id"))]),
+            "ON clause must evaluate to Boolean");
 
         // Невідомий префікс таблиці у WHERE
-        Assert.Throws<ExecutionException>(() => _binder.Bind(new SelectStatement(
+        AssertBindFails(new SelectStatement(
             [new StarSelectItem()], "users",
             WhereClause: new BinaryExpression(
                 new ColumnReferenceExpression("ghost", "id"),
                 BinaryOperator.Equal,
                 new LiteralExpression(LiteralKind.Integer, 1)),
-            Joins: [UsersOrdersJoin()])));
+            Joins: [UsersOrdersJoin()]),
+            "Unknown table qualifier 'ghost'");
     }
 }

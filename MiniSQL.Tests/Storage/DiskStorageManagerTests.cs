@@ -71,7 +71,7 @@ public sealed class DiskStorageManagerTests : IDisposable
             disk.ReadPage(1, buf);
         };
 
-        act.Should().Throw<StorageException>();
+        act.Should().Throw<StorageException>().WithMessage("*Cannot read page 1*");
     }
 
     [Fact]
@@ -81,6 +81,6 @@ public sealed class DiskStorageManagerTests : IDisposable
 
         Action act = () => _ = new DiskStorageManager(_tempDbPath);
 
-        act.Should().Throw<CorruptedPageException>();
+        act.Should().Throw<CorruptedPageException>().WithMessage("*size (100 bytes) is not aligned*");
     }
 }

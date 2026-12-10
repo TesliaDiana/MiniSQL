@@ -147,7 +147,7 @@ public sealed class DatabaseEngineTests : IDisposable
 
         Action act = () => db.ExecuteScript("CREATE TABLE z (id INT); SELEC");
 
-        act.Should().Throw<SqlSyntaxException>();
+        act.Should().Throw<SqlSyntaxException>().WithMessage("*Unexpected token 'SELEC'*");
         db.GetTables().Should().BeEmpty();
     }
 
@@ -171,7 +171,7 @@ public sealed class DatabaseEngineTests : IDisposable
         File.WriteAllBytes(_dbPath, new byte[100]);
 
         Action open = () => DatabaseEngine.Open(_dbPath);
-        open.Should().Throw<CorruptedPageException>();
+        open.Should().Throw<CorruptedPageException>().WithMessage("*size (100 bytes) is not aligned*");
 
         // Якщо дескриптор не звільнено, повторне ексклюзивне відкриття впаде (і на Linux, і на Windows)
         Action reopen = () => new FileStream(_dbPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
@@ -209,7 +209,7 @@ public sealed class DatabaseEngineTests : IDisposable
         db.Query("DROP TABLE d");
 
         Action select = () => db.Query("SELECT * FROM d");
-        select.Should().Throw<ExecutionException>();
+        select.Should().Throw<ExecutionException>().WithMessage("*Table 'd' does not exist*");
 
         db.Query("CREATE TABLE d (name TEXT)");
         db.Query("SELECT * FROM d").Rows.Should().BeEmpty();

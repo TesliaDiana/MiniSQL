@@ -46,7 +46,7 @@ public class ParserLexerMutationTests
     {
         Action act = () => Parser.Parse("SELECT 5.* FROM t");
 
-        act.Should().Throw<SqlSyntaxException>();
+        act.Should().Throw<SqlSyntaxException>().WithMessage("*Expected 'FROM'*");
     }
 
     [Fact]

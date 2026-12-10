@@ -22,8 +22,8 @@ public sealed class BufferAndDiskEdgeTests : IDisposable
         Action negative = () => new BufferPoolManager(new InMemoryDiskManager(), -5);
 
         nullDisk.Should().Throw<ArgumentNullException>();
-        zero.Should().Throw<ArgumentOutOfRangeException>();
-        negative.Should().Throw<ArgumentOutOfRangeException>();
+        zero.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*greater than zero*");
+        negative.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*greater than zero*");
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class BufferAndDiskEdgeTests : IDisposable
     {
         Action act = () => new DiskStorageManager(path);
 
-        act.Should().Throw<ArgumentException>();
+        act.Should().Throw<ArgumentException>().WithMessage("*cannot be empty*");
     }
 
     [Fact]
@@ -231,8 +231,8 @@ public sealed class BufferAndDiskEdgeTests : IDisposable
         Action read = () => disk.ReadPage(0, new byte[100]);
         Action write = () => disk.WritePage(0, new byte[100]);
 
-        read.Should().Throw<ArgumentException>();
-        write.Should().Throw<ArgumentException>();
+        read.Should().Throw<ArgumentException>().WithMessage("*Destination buffer must be at least 4096*");
+        write.Should().Throw<ArgumentException>().WithMessage("*Source buffer must be at least 4096*");
     }
 
     [Fact]

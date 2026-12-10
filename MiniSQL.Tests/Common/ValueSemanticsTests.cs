@@ -220,11 +220,11 @@ public class ValueSemanticsTests
         Action readTooLarge = () => NullBitmap.IsNull(new byte[1], 8);
         Action negativeLength = () => NullBitmap.GetByteLength(-1);
 
-        setNegative.Should().Throw<CorruptedPageException>();
-        setTooLarge.Should().Throw<CorruptedPageException>();
-        readNegative.Should().Throw<CorruptedPageException>();
-        readTooLarge.Should().Throw<CorruptedPageException>();
-        negativeLength.Should().Throw<ArgumentOutOfRangeException>();
+        setNegative.Should().Throw<CorruptedPageException>().WithMessage("*Column index -1 is out of range*");
+        setTooLarge.Should().Throw<CorruptedPageException>().WithMessage("*Column index 8 is out of range*");
+        readNegative.Should().Throw<CorruptedPageException>().WithMessage("*Column index -1 is out of range*");
+        readTooLarge.Should().Throw<CorruptedPageException>().WithMessage("*Column index 8 is out of range*");
+        negativeLength.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*cannot be negative*");
     }
 
     [Fact]

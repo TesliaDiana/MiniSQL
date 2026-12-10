@@ -325,8 +325,8 @@ public sealed class OperatorTests : IDisposable
         Action negLimit = () => new LimitOperator(Five(), -1, null);
         Action negOffset = () => new LimitOperator(Five(), null, -1);
 
-        negLimit.Should().Throw<ArgumentOutOfRangeException>();
-        negOffset.Should().Throw<ArgumentOutOfRangeException>();
+        negLimit.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*LIMIT cannot be negative*");
+        negOffset.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*OFFSET cannot be negative*");
     }
 
     // ---------- SeqScanOperator та повний конвеєр на реальних таблицях ----------

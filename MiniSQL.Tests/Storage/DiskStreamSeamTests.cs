@@ -115,7 +115,7 @@ public class DiskStreamSeamTests
     {
         Action act = () => _ = new DiskStorageManager(new TrickleStream(new byte[100], maxChunk: 10), "bad");
 
-        act.Should().Throw<CorruptedPageException>();
+        act.Should().Throw<CorruptedPageException>().WithMessage("*size (100 bytes) is not aligned*");
     }
 
     [Fact]
