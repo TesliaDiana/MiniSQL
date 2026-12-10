@@ -42,6 +42,61 @@ public class WriteFailureTests
         return disk.WriteCalls - before;
     }
 
+    private static List<int> ReadIds(DatabaseEngine db) =>
+        db.Query("SELECT id FROM t").Rows.Select(r => r[0].AsInt32).ToList();
+
+    [Fact]
+    public void WriteFailureAtEveryPosition_ShouldNeverLoseRows_AndNotDuplicateThemOutsideUpdate()
+    {
+        int totalWrites = CountWorkloadWrites();
+
+        // +10: читання «до» теж можуть витісняти брудні сторінки, тож записів трохи більше
+        for (int k = 0; k <= totalWrites + 10; k++)
+        {
+            var disk = new SpyDisk();
+            using var db = DatabaseEngine.Open(disk, poolSize: 3);
+            Seed(db);
+            int writesLeft = k;
+
+            foreach (string sql in Workload.Where(s => !s.StartsWith("SELECT")))
+            {
+                disk.FailWritesAfter = null;
+                var before = ReadIds(db);
+                disk.FailWritesAfter = disk.WriteCalls + writesLeft;
+
+                bool failed = false;
+                try
+                {
+                    db.Query(sql);
+                }
+                catch (MiniSqlException)
+                {
+                    failed = true;
+                }
+
+                writesLeft = Math.Max(0, disk.FailWritesAfter.Value - disk.WriteCalls);
+                disk.FailWritesAfter = null;
+
+                if (!failed)
+                {
+                    continue;
+                }
+
+                var after = ReadIds(db);
+                string label = $"k={k}, after a failed '{sql[..Math.Min(30, sql.Length)]}'";
+
+                // Workload: DELETE ... WHERE id > 40, тож рядки з id <= 40 мають вижити
+                var mustSurvive = sql.StartsWith("DELETE") ? before.Where(id => id <= 40) : before;
+                mustSurvive.Except(after).Should().BeEmpty($"{label}: no row may be lost");
+
+                if (!sql.StartsWith("UPDATE") && before.Count == before.Distinct().Count())
+                {
+                    after.Should().OnlyHaveUniqueItems($"{label}: no id may appear twice");
+                }
+            }
+        }
+    }
+
     /// <summary>
     /// Для кожного k збій запису починається з k-го запису сторінки під час інструкцій.
     /// Рушій має кидати лише MiniSqlException і лишатися робочим, коли диск знову справний.
