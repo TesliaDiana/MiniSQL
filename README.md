@@ -170,7 +170,7 @@ dotnet test --filter "Category!=Slow"        # без повільних (фаз
 | Fuzzing | детерміновані seed-и | `Fuzzing/`: сторінки, кортежі, каталог, лексер/парсер, файли БД, випадкове навантаження на рушій |
 | Ін'єкція збоїв | `SpyDisk.FailWritesAfter` | `Fuzzing/WriteFailureTests`: збій запису сторінки на кожній позиції запису, яку робить сценарій INSERT/UPDATE/DELETE; рушій кидає лише `MiniSqlException` (або `IOException`, якщо збій дає файлова система) і лишається робочим |
 | Диференційне | `Microsoft.Data.Sqlite` | `Differential/`: випадкові сценарії порівнюються з SQLite, при розбіжності скрипт автоматично мінімізується |
-| Мутаційне | Stryker.NET 5.1.0 | `stryker-config.json`, тести в `Mutation/` |
+| Мутаційне | Stryker.NET 5.1.0 | `stryker-config.json`, тести-вбивці мутантів лежать поруч із тестами своїх класів |
 
 ### Метрики якості
 
