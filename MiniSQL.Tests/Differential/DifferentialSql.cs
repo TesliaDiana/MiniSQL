@@ -235,11 +235,17 @@ internal static class DifferentialSql
 
         bool ordered = rng.Next(2) == 0;
         bool useAlias = ordered && rng.Next(6) == 0;
+        bool byPosition = ordered && !useAlias && rng.Next(6) == 0;
+        int starWidth = useT ? 6 : 4; // t: id, a, b, price, flag, name; u: id, a, price, tag
 
         var sb = new StringBuilder("SELECT ");
         if (useAlias)
         {
             sb.Append(Num(rng, 2, cols, true)).Append(" AS s1, id");
+        }
+        else if (byPosition)
+        {
+            sb.Append('*');
         }
         else
         {
@@ -255,7 +261,9 @@ internal static class DifferentialSql
 
         if (ordered)
         {
-            string key = useAlias ? "s1" : OrderKey(rng, cols);
+            string key = useAlias ? "s1"
+                : byPosition ? rng.Next(1, starWidth + 1).ToString(CultureInfo.InvariantCulture)
+                : OrderKey(rng, cols);
             sb.Append(" ORDER BY ").Append(key).Append(rng.Next(2) == 0 ? " DESC" : string.Empty).Append(", id");
 
             if (rng.Next(3) == 0)

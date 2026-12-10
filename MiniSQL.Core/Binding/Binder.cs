@@ -300,7 +300,7 @@ public sealed class Binder
                 BoundExpression orderExpr;
 
                 // ORDER BY <ціле число> це номер колонки результату (SQL-92 і SQLite)
-                if (orderItem.Expression is LiteralExpression { Kind: LiteralKind.Integer, Value: long position })
+                if (TryGetOrderByPosition(orderItem.Expression, out long position))
                 {
                     if (position < 1 || position > boundColumns.Count)
                     {
@@ -387,6 +387,31 @@ public sealed class Binder
             : null;
 
         return new BoundDeleteStatement(table, boundWhere);
+    }
+
+    /// <summary>
+    /// Номер колонки в ORDER BY: ціле число, можливо зі знаком (+1 це позиція 1, -1 це позиція поза межами, як у SQLite).
+    /// </summary>
+    private static bool TryGetOrderByPosition(ExpressionNode expression, out long position)
+    {
+        if (expression is LiteralExpression { Kind: LiteralKind.Integer, Value: long literal })
+        {
+            position = literal;
+            return true;
+        }
+
+        if (expression is UnaryExpression
+            {
+                Operator: UnaryOperator.Negate or UnaryOperator.Plus,
+                Operand: LiteralExpression { Kind: LiteralKind.Integer, Value: long signedLiteral }
+            } unary)
+        {
+            position = unary.Operator == UnaryOperator.Negate ? -signedLiteral : signedLiteral;
+            return true;
+        }
+
+        position = 0;
+        return false;
     }
 
     private BoundExpression BindCondition(ExpressionNode expr, BindScope scope, string clauseName)

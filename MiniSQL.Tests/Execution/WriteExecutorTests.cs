@@ -97,6 +97,32 @@ public sealed class WriteExecutorTests : IDisposable
         Select("SELECT id FROM f WHERE f = n > 1 ORDER BY id").Should().Equal(T(1), T(4));
     }
 
+    [Fact]
+    public void Select_OrderBySignedPosition_ShouldRejectNegativeAndTreatPlusAsPosition()
+    {
+        Exec("CREATE TABLE sp (a INT, b INT)");
+        Exec("INSERT INTO sp VALUES (1, 30), (2, 10), (3, 20)");
+
+        Action negative = () => Select("SELECT b FROM sp ORDER BY -1");
+        Action plusZero = () => Select("SELECT b FROM sp ORDER BY +0");
+        Action plusTooLarge = () => Select("SELECT b FROM sp ORDER BY +99");
+
+        negative.Should().Throw<ExecutionException>().WithMessage("*ORDER BY position -1*");
+        plusZero.Should().Throw<ExecutionException>().WithMessage("*ORDER BY position 0*");
+        plusTooLarge.Should().Throw<ExecutionException>().WithMessage("*ORDER BY position 99*");
+        Select("SELECT b FROM sp ORDER BY +1").Should().Equal(T(10), T(20), T(30));
+    }
+
+    [Fact]
+    public void Select_OrderByPositionOverStar_ShouldUseExpandedColumns()
+    {
+        Exec("CREATE TABLE ps (a INT, b INT)");
+        Exec("INSERT INTO ps VALUES (1, 30), (2, 10), (3, 20)");
+
+        Select("SELECT * FROM ps ORDER BY 2").Should().Equal(T(2, 10), T(3, 20), T(1, 30));
+        Select("SELECT ps.* FROM ps ORDER BY 2 DESC").Should().Equal(T(1, 30), T(3, 20), T(2, 10));
+    }
+
     // ---------- INSERT ----------
 
     [Fact]
