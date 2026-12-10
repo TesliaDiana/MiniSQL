@@ -16,7 +16,7 @@ namespace MiniSQL.Core.Storage;
 /// [12..16] uint   Reserved (0)
 /// Далі йдуть послідовно серіалізовані метадані таблиць та їхніх схем.
 /// </summary>
-public sealed class CatalogManager
+public sealed class CatalogManager : ITableCatalog
 {
     public const uint CatalogPageId = 0;
     public const ushort FormatVersion = 1;

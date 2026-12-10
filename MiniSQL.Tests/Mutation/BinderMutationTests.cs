@@ -5,6 +5,7 @@ using MiniSQL.Core.Exceptions;
 using MiniSQL.Core.Parsing.Ast;
 using MiniSQL.Core.Storage;
 using MiniSQL.Tests.Fuzzing;
+using MiniSQL.Tests.Binding;
 using Xunit;
 
 namespace MiniSQL.Tests.Mutation;
@@ -16,10 +17,10 @@ public sealed class BinderMutationTests : IDisposable
 
     public BinderMutationTests()
     {
-        var catalog = CatalogManager.CreateNew(_pool);
+        var catalog = new FakeCatalog();
         _binder = new Binder(catalog);
 
-        catalog.CreateTable("users", new Schema(
+        catalog.Add("users", new Schema(
         [
             new ColumnDef("id", DataType.Int32, IsNullable: false),
             new ColumnDef("name", DataType.String, IsNullable: false),
@@ -27,13 +28,13 @@ public sealed class BinderMutationTests : IDisposable
             new ColumnDef("is_active", DataType.Boolean, IsNullable: false)
         ]));
 
-        catalog.CreateTable("orders", new Schema(
+        catalog.Add("orders", new Schema(
         [
             new ColumnDef("id", DataType.Int32, IsNullable: false),
             new ColumnDef("user_id", DataType.Int32, IsNullable: false)
         ]));
 
-        catalog.CreateTable("items", new Schema(
+        catalog.Add("items", new Schema(
         [
             new ColumnDef("id", DataType.Int32, IsNullable: false),
             new ColumnDef("order_id", DataType.Int32, IsNullable: false)

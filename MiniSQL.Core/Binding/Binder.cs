@@ -7,9 +7,9 @@ namespace MiniSQL.Core.Binding;
 
 public sealed class Binder
 {
-    private readonly CatalogManager _catalog;
+    private readonly ITableCatalog _catalog;
 
-    public Binder(CatalogManager catalog)
+    public Binder(ITableCatalog catalog)
     {
         _catalog = catalog ?? throw new ArgumentNullException(nameof(catalog));
     }
