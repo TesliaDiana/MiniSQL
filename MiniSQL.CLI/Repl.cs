@@ -207,15 +207,16 @@ public sealed class Repl
 
     private void ExecuteInput(string sql)
     {
-        bool mayHaveChanged = false;
+        bool flushPending = false;
 
         try
         {
             _db.ExecuteScript(sql, result =>
             {
+                // Design doc 2.5: Flush після кожної інструкції, що змінила дані, до виконання наступної
                 if (!result.IsQuery)
                 {
-                    mayHaveChanged = true;
+                    TryFlush();
                 }
 
                 _output.WriteLine(TableFormatter.Format(result));
@@ -223,25 +224,30 @@ public sealed class Repl
         }
         catch (MiniSqlException ex)
         {
-            mayHaveChanged = true; // частина скрипта могла встигнути виконатися
+            flushPending = true; // інструкція, що впала, могла встигнути частково записати сторінки
             _output.WriteLine($"Error: {ex.Message}");
         }
         catch (Exception ex)
         {
-            mayHaveChanged = true;
+            flushPending = true;
             _output.WriteLine($"Internal error ({ex.GetType().Name}): {ex.Message}");
         }
 
-        if (mayHaveChanged)
+        if (flushPending)
         {
-            try
-            {
-                _db.Flush(); // зміни не губляться, навіть якщо процес буде перервано
-            }
-            catch (Exception ex)
-            {
-                _output.WriteLine($"Error: could not flush changes to disk: {ex.Message}");
-            }
+            TryFlush();
+        }
+    }
+
+    private void TryFlush()
+    {
+        try
+        {
+            _db.Flush(); // зміни не губляться, навіть якщо процес буде перервано
+        }
+        catch (Exception ex)
+        {
+            _output.WriteLine($"Error: could not flush changes to disk: {ex.Message}");
         }
     }
 

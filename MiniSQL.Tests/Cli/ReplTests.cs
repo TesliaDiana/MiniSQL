@@ -2,6 +2,7 @@ using FluentAssertions;
 using MiniSQL.CLI;
 using MiniSQL.Core.Engine;
 using Xunit;
+using MiniSQL.Tests.Fuzzing;
 
 namespace MiniSQL.Tests.Cli;
 
@@ -155,6 +156,28 @@ public sealed class ReplTests : IDisposable
     public void IsStatementComplete_ShouldIgnoreSemicolonsInsideStringsAndComments(string text, bool expected)
     {
         Repl.IsStatementComplete(text).Should().Be(expected);
+    }
+
+    [Fact]
+    public void Run_TwoStatementsInOneInput_ShouldFlushAfterTheInsertBeforeTheSelectPrints()
+    {
+        var disk = new SpyDisk();
+        using var db = DatabaseEngine.Open(disk);
+        db.Query("CREATE TABLE t (id INT NOT NULL)");
+        db.Flush();
+        int flushesBefore = disk.FlushCalls;
+        var printed = new List<(string Text, int Flushes)>();
+        var output = new RecordingWriter(disk, printed);
+
+        new Repl(db, new StringReader("INSERT INTO t VALUES (7); SELECT id FROM t;\n"), output, interactive: false).Run();
+
+        printed.Single(p => p.Text.Contains("(1 row)")).Flushes
+            .Should().BeGreaterThan(flushesBefore, "the INSERT must be flushed before the SELECT result is printed");
+    }
+
+    private sealed class RecordingWriter(SpyDisk disk, List<(string Text, int Flushes)> printed) : StringWriter
+    {
+        public override void WriteLine(string? value) => printed.Add((value ?? string.Empty, disk.FlushCalls));
     }
 
     public void Dispose()
