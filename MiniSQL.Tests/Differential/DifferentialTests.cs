@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
 using MiniSQL.Core.Engine;
@@ -8,7 +9,9 @@ namespace MiniSQL.Tests.Differential;
 
 public class DifferentialTests
 {
-    private const int ScenarioCount = 150;
+    // MINISQL_DIFF_SEEDS=2000 dotnet test --filter "FullyQualifiedName~Differential" проганяє більше сценаріїв
+    private static readonly int ScenarioCount =
+        int.TryParse(Environment.GetEnvironmentVariable("MINISQL_DIFF_SEEDS"), out int n) && n > 0 ? n : 150;
 
     private static object?[] Row(params object?[] values) => values;
 
@@ -147,6 +150,18 @@ public class DifferentialTests
         // Кількість зачеплених рядків
         DifferentialHarness.Compare(delete, new Outcome { Affected = 2 }, new Outcome { Affected = 2 }).Should().BeNull();
         DifferentialHarness.Compare(delete, new Outcome { Affected = 2 }, new Outcome { Affected = 3 }).Should().NotBeNull();
+    }
+
+    [Fact]
+    public void Generator_ShouldDrawReopensAndOrderByPositions()
+    {
+        var statements = Enumerable.Range(1, 150)
+            .SelectMany(seed => DifferentialSql.GenerateScenario(new Random(seed)))
+            .Select(s => s.Sql)
+            .ToList();
+
+        statements.Count(s => s == Stmt.ReopenSql).Should().BeGreaterThan(50, "reopen must be common");
+        statements.Count(s => Regex.IsMatch(s, @"ORDER BY \d+")).Should().BeGreaterThan(50, "positions must be common");
     }
 
     // ---------- Документація свідомих відмінностей ----------
