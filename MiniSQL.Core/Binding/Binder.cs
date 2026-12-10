@@ -194,8 +194,9 @@ public sealed class Binder
 
         if (stmt.Joins is not null)
         {
-            foreach (var join in stmt.Joins)
+            for (int joinIndex = 0; joinIndex < stmt.Joins.Count; joinIndex++)
             {
+                var join = stmt.Joins[joinIndex];
                 var joinTable = _catalog.GetTable(join.TableName);
                 if (scopeTables.Any(t => string.Equals(t.Name, joinTable.Name, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -204,7 +205,8 @@ public sealed class Binder
                 }
 
                 scopeTables.Add(joinTable);
-                var condition = BindCondition(join.Condition, new BindScope(scopeTables), "ON");
+                var laterTableNames = stmt.Joins.Skip(joinIndex + 1).Select(j => j.TableName).ToArray();
+                var condition = BindCondition(join.Condition, new BindScope(scopeTables, laterTableNames), "ON");
                 boundJoins.Add(new BoundJoin(joinTable, condition));
             }
         }
@@ -692,9 +694,11 @@ public sealed class Binder
         private readonly ColumnDef[] _columns;
         private readonly Schema _lookupSchema;
         private readonly bool _isJoin;
+        private readonly IReadOnlyCollection<string> _laterTableNames;
 
-        public BindScope(IReadOnlyList<TableMetadata> tables)
+        public BindScope(IReadOnlyList<TableMetadata> tables, IReadOnlyCollection<string>? laterTableNames = null)
         {
+            _laterTableNames = laterTableNames ?? Array.Empty<string>();
             _tables = [.. tables];
             _isJoin = _tables.Length > 1;
             _columns = _tables.SelectMany(t => t.Schema.Columns).ToArray();
@@ -720,6 +724,13 @@ public sealed class Binder
 
             if (owner is null)
             {
+                if (_laterTableNames.Any(n => string.Equals(n, tableName, StringComparison.OrdinalIgnoreCase)))
+                {
+                    throw new ExecutionException(
+                        $"Table '{tableName}' is joined after this condition: an ON condition can reference only " +
+                        $"the tables to its left (column reference '{tableName}.{columnName}').");
+                }
+
                 throw new ExecutionException(
                     $"Unknown table qualifier '{tableName}' in column reference '{tableName}.{columnName}'.");
             }

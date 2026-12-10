@@ -32,6 +32,12 @@ public sealed class BinderMutationTests : IDisposable
             new ColumnDef("id", DataType.Int32, IsNullable: false),
             new ColumnDef("user_id", DataType.Int32, IsNullable: false)
         ]));
+
+        catalog.CreateTable("items", new Schema(
+        [
+            new ColumnDef("id", DataType.Int32, IsNullable: false),
+            new ColumnDef("order_id", DataType.Int32, IsNullable: false)
+        ]));
     }
 
     public void Dispose() => _pool.Dispose();
@@ -350,6 +356,31 @@ public sealed class BinderMutationTests : IDisposable
         act.Should().Throw<ExecutionException>().WithMessage("Column 'nope' does not exist*");
     }
     
+    [Fact]
+    public void BindSelect_OnConditionNamingLaterJoinedTable_ShouldSayItIsJoinedLaterNotUnknown()
+    {
+        static BinaryExpression Eq(string leftTable, string left, string rightTable, string right) => new(
+            new ColumnReferenceExpression(leftTable, left), BinaryOperator.Equal,
+            new ColumnReferenceExpression(rightTable, right));
+
+        var laterTable = new SelectStatement(
+            [new StarSelectItem()], "users",
+            Joins:
+            [
+                new JoinClause("orders", Eq("users", "id", "items", "id")),
+                new JoinClause("items", Eq("items", "order_id", "orders", "id"))
+            ]);
+        var ghostTable = new SelectStatement(
+            [new StarSelectItem()], "users",
+            Joins: [new JoinClause("orders", Eq("users", "id", "ghost", "id"))]);
+
+        Action later = () => _binder.Bind(laterTable);
+        Action ghost = () => _binder.Bind(ghostTable);
+
+        later.Should().Throw<ExecutionException>().WithMessage("*Table 'items' is joined after this condition*");
+        ghost.Should().Throw<ExecutionException>().WithMessage("*Unknown table qualifier 'ghost'*");
+    }
+
     // ---------- UPDATE ----------
 
     [Fact]
