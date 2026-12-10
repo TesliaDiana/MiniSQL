@@ -245,6 +245,16 @@ public sealed class OperatorTests : IDisposable
         second.Should().Equal(first);
     }
 
+    [Fact]
+    public void Sort_WithManyEqualKeys_ShouldKeepInputOrderOfTies()
+    {
+        var rows = Enumerable.Range(0, 40).Select(i => T(i % 2, i)).ToArray();
+        var sort = new SortOperator(Rows(rows), [new BoundOrderByItem(Col(0, DataType.Int32), false)]);
+
+        sort.ReadAll().Select(r => r[1].AsInt32).Should().Equal(
+            Enumerable.Range(0, 40).Where(i => i % 2 == 0).Concat(Enumerable.Range(0, 40).Where(i => i % 2 == 1)));
+    }
+
     // ---------- LimitOperator ----------
 
     private static ListOperator Five() => Rows(T(1), T(2), T(3), T(4), T(5));

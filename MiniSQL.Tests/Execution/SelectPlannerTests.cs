@@ -54,17 +54,18 @@ public sealed class SelectPlannerTests : IDisposable
             new ColumnDef("method", DataType.String, IsNullable: false)
         ]));
 
+        // Навмисно не в порядку жодного ORDER BY цього файлу: інакше тести не побачать, чи Sort виконався
         var users = _catalog.OpenTableHeap("users");
+        users.InsertTuple(T(3, "Cid", 25));
         users.InsertTuple(T(1, "Ann", 30));
         users.InsertTuple(T(2, "Bob", DataValue.Null));
-        users.InsertTuple(T(3, "Cid", 25));
 
         var orders = _catalog.OpenTableHeap("orders");
-        orders.InsertTuple(T(10, 1, 99.5));
-        orders.InsertTuple(T(11, 1, 20.0));
         orders.InsertTuple(T(12, 2, DataValue.Null));
-        orders.InsertTuple(T(13, 3, 5.0));
+        orders.InsertTuple(T(11, 1, 20.0));
         orders.InsertTuple(T(14, 7, 1.0)); // користувача 7 не існує
+        orders.InsertTuple(T(10, 1, 99.5));
+        orders.InsertTuple(T(13, 3, 5.0));
 
         var payments = _catalog.OpenTableHeap("payments");
         payments.InsertTuple(T(10, "card"));
@@ -82,9 +83,9 @@ public sealed class SelectPlannerTests : IDisposable
     public void Select_Star_ShouldReturnAllRowsInInsertionOrder()
     {
         Run("SELECT * FROM users").Should().Equal(
+            T(3, "Cid", 25),
             T(1, "Ann", 30),
-            T(2, "Bob", DataValue.Null),
-            T(3, "Cid", 25));
+            T(2, "Bob", DataValue.Null));
     }
 
     [Fact]
