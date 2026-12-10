@@ -62,6 +62,65 @@ public sealed class BinderTypingAndValidationTests
 
     private static ColumnDefinitionNode IntColumn(string name = "id") => new(name, SqlTypeKind.Int, null, true);
 
+    // ---------- Вузли та значення, яких Binder не знає (публічні AST-записи можна успадкувати) ----------
+
+    private sealed record UnknownStatement : StatementNode;
+    private sealed record UnknownSelectItem : SelectItemNode;
+    private sealed record UnknownExpression : ExpressionNode;
+
+    [Fact]
+    public void Bind_UnknownNodeKinds_ShouldThrowNamingTheNode()
+    {
+        Action statement = () => _binder.Bind(new UnknownStatement());
+        Action selectItem = () => _binder.Bind(new SelectStatement([new UnknownSelectItem()], "users"));
+        Action expression = () => _binder.Bind(SelectItems(new UnknownExpression()));
+
+        statement.Should().Throw<ExecutionException>().WithMessage("*Unsupported statement type: UnknownStatement*");
+        selectItem.Should().Throw<ExecutionException>().WithMessage("*Unsupported SELECT item: UnknownSelectItem*");
+        expression.Should().Throw<ExecutionException>().WithMessage("*Unsupported expression type: UnknownExpression*");
+    }
+
+    [Fact]
+    public void BindLiteral_WithValueOfWrongClrType_ShouldThrowNamingTheValue()
+    {
+        Action integer = () => _binder.Bind(SelectItems(new LiteralExpression(LiteralKind.Integer, "x")));
+        Action number = () => _binder.Bind(SelectItems(new LiteralExpression(LiteralKind.Float, "x")));
+        Action text = () => _binder.Bind(SelectItems(new LiteralExpression(LiteralKind.String, 5)));
+        Action boolean = () => _binder.Bind(SelectItems(new LiteralExpression(LiteralKind.Boolean, 1)));
+        Action kind = () => _binder.Bind(SelectItems(new LiteralExpression((LiteralKind)99, null)));
+
+        integer.Should().Throw<ExecutionException>().WithMessage("*Invalid integer literal value: 'x'*");
+        number.Should().Throw<ExecutionException>().WithMessage("*Invalid float literal value: 'x'*");
+        text.Should().Throw<ExecutionException>().WithMessage("*Invalid string literal value: '5'*");
+        boolean.Should().Throw<ExecutionException>().WithMessage("*Invalid boolean literal value: '1'*");
+        kind.Should().Throw<ExecutionException>().WithMessage("*Unsupported literal kind: 99*");
+    }
+
+    [Fact]
+    public void Bind_UnknownOperatorsAndSqlTypes_ShouldThrowNamingThem()
+    {
+        Action unary = () => _binder.Bind(SelectItems(new UnaryExpression((UnaryOperator)99, Int(1))));
+        Action binary = () => _binder.Bind(SelectItems(new BinaryExpression(Int(1), (BinaryOperator)99, Int(2))));
+        Action type = () => _binder.Bind(new CreateTableStatement("fresh",
+            [new ColumnDefinitionNode("c", (SqlTypeKind)99, null, true)]));
+
+        unary.Should().Throw<ExecutionException>().WithMessage("*Unsupported unary operator: 99*");
+        binary.Should().Throw<ExecutionException>().WithMessage("*Unsupported binary operator: 99*");
+        type.Should().Throw<ExecutionException>().WithMessage("*Unsupported SQL type: 99*");
+    }
+
+    [Fact]
+    public void Bind_ConditionAndUnaryErrors_ShouldNameTheClauseAndTheOperator()
+    {
+        Action where = () => _binder.Bind(SelectWhere(Col("id")));
+        Action negateText = () => _binder.Bind(SelectItems(new UnaryExpression(UnaryOperator.Negate, Col("name"))));
+
+        where.Should().Throw<ExecutionException>()
+            .WithMessage("WHERE clause must evaluate to Boolean, but got Int32.");
+        negateText.Should().Throw<ExecutionException>()
+            .WithMessage("Unary operator 'Negate' requires a numeric operand, but got String.");
+    }
+
     // ---------- Аргументи ----------
 
     [Fact]
@@ -375,7 +434,8 @@ public sealed class BinderTypingAndValidationTests
         Action later = () => _binder.Bind(laterTable);
         Action ghost = () => _binder.Bind(ghostTable);
 
-        later.Should().Throw<ExecutionException>().WithMessage("*Table 'items' is joined after this condition*");
+        later.Should().Throw<ExecutionException>().WithMessage(
+            "*Table 'items' is joined after this condition*only the tables to its left (column reference 'items.id')*");
         ghost.Should().Throw<ExecutionException>().WithMessage("*Unknown table qualifier 'ghost'*");
     }
 

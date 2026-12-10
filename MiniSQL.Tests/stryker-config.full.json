@@ -1,0 +1,9 @@
+{
+  "stryker-config": {
+    "project": "MiniSQL.Core.csproj",
+    "reporters": ["progress", "html", "json", "cleartext"],
+    "mutate": ["**/*.cs", "!**/Exceptions/*.cs"],
+    "mutation-level": "Complete",
+    "thresholds": { "high": 90, "low": 85, "break": 0 }
+  }
+}
