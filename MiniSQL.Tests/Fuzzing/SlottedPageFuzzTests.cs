@@ -31,7 +31,7 @@ public class SlottedPageFuzzTests
         rng.NextBytes(raw);
 
         int slotCount = rng.Next(0, 24);
-        int minFree = SlottedPage.HeaderSize + slotCount * SlottedPage.SlotSize;
+        int minFree = SlottedPage.DataPageHeaderSize + slotCount * SlottedPage.SlotSize;
         int freePtr = rng.Next(minFree, EngineConstants.PageSize + 1);
         ushort pageType = rng.Next(20) == 0 ? (ushort)rng.Next(0, 5) : SlottedPage.DataPageType;
 
@@ -77,7 +77,7 @@ public class SlottedPageFuzzTests
                 }
             }
 
-            int pos = SlottedPage.HeaderSize + slot * SlottedPage.SlotSize;
+            int pos = SlottedPage.DataPageHeaderSize + slot * SlottedPage.SlotSize;
             BinaryPrimitives.WriteUInt16LittleEndian(raw.AsSpan(pos), offset);
             BinaryPrimitives.WriteUInt16LittleEndian(raw.AsSpan(pos + 2), length);
         }

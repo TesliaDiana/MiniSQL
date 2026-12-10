@@ -10,10 +10,10 @@ namespace MiniSQL.Core.Storage;
 /// </summary>
 public readonly ref struct SlottedPage
 {
-    public const int HeaderSize = 16;
+    public const int DataPageHeaderSize = 16;
     public const int SlotSize = 4; // ushort Offset (2) + ushort Length (2)
     public const ushort DataPageType = 1;
-    public const int MaxTupleSize = EngineConstants.PageSize - HeaderSize - SlotSize; // 4076 байт
+    public const int MaxTupleSize = EngineConstants.PageSize - DataPageHeaderSize - SlotSize; // 4076 байт
 
     private const int PageIdOffset = 0;
     private const int NextPageIdOffset = 4;
@@ -90,7 +90,7 @@ public readonly ref struct SlottedPage
         private set => BinaryPrimitives.WriteUInt16LittleEndian(_data[PageTypeOffset..], value);
     }
 
-    public int DirectoryEnd => HeaderSize + SlotCount * SlotSize;
+    public int DirectoryEnd => DataPageHeaderSize + SlotCount * SlotSize;
     public int ContiguousFreeSpace => FreeSpacePointer - DirectoryEnd;
 
     internal int LiveTupleCount
@@ -312,10 +312,10 @@ public readonly ref struct SlottedPage
         }
 
         ushort freePtr = FreeSpacePointer;
-        if (freePtr < HeaderSize || freePtr > EngineConstants.PageSize)
+        if (freePtr < DataPageHeaderSize || freePtr > EngineConstants.PageSize)
         {
             throw new CorruptedPageException(
-                $"Corrupted FreeSpacePointer ({freePtr}): must be between {HeaderSize} and {EngineConstants.PageSize}.");
+                $"Corrupted FreeSpacePointer ({freePtr}): must be between {DataPageHeaderSize} and {EngineConstants.PageSize}.");
         }
 
         int dirEnd = DirectoryEnd;
@@ -427,14 +427,14 @@ public readonly ref struct SlottedPage
 
     private void ReadSlot(ushort slotId, out ushort offset, out ushort length)
     {
-        int pos = HeaderSize + slotId * SlotSize;
+        int pos = DataPageHeaderSize + slotId * SlotSize;
         offset = BinaryPrimitives.ReadUInt16LittleEndian(_data[pos..]);
         length = BinaryPrimitives.ReadUInt16LittleEndian(_data[(pos + 2)..]);
     }
 
     private void WriteSlot(ushort slotId, ushort offset, ushort length)
     {
-        int pos = HeaderSize + slotId * SlotSize;
+        int pos = DataPageHeaderSize + slotId * SlotSize;
         BinaryPrimitives.WriteUInt16LittleEndian(_data[pos..], offset);
         BinaryPrimitives.WriteUInt16LittleEndian(_data[(pos + 2)..], length);
     }

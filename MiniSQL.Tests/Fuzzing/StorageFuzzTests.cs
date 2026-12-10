@@ -101,7 +101,7 @@ public class StorageFuzzTests
         page.TryInsertTuple([5, 6, 7, 8], out _);
 
         // Накручуємо довжину слота 0 до 100: діапазон [4092..4192) виходить за межі сторінки
-        int slot0LengthPos = SlottedPage.HeaderSize + 2;
+        int slot0LengthPos = SlottedPage.DataPageHeaderSize + 2;
         BinaryPrimitives.WriteUInt16LittleEndian(corrupted.AsSpan(slot0LengthPos), 100);
 
         Action act = () => _ = SlottedPage.Load(corrupted);

@@ -22,7 +22,7 @@ public sealed class CatalogManager : ITableCatalog
     public const uint CatalogPageId = 0;
     public const ushort FormatVersion = 1;
     public const ushort CatalogPageType = 0;
-    public const int HeaderSize = 16;
+    public const int CatalogHeaderSize = 16;
 
     private static readonly byte[] MagicBytes = Encoding.ASCII.GetBytes(EngineConstants.MagicSignature);
 
@@ -238,7 +238,7 @@ public sealed class CatalogManager : ITableCatalog
         }
 
         destination.Clear();
-        int offset = HeaderSize;
+        int offset = CatalogHeaderSize;
 
         foreach (var table in _tables.Values)
         {
@@ -268,7 +268,7 @@ public sealed class CatalogManager : ITableCatalog
             }
         }
 
-        ushort payloadLength = checked((ushort)(offset - HeaderSize));
+        ushort payloadLength = checked((ushort)(offset - CatalogHeaderSize));
 
         MagicBytes.AsSpan().CopyTo(destination[..4]);
         BinaryPrimitives.WriteUInt16LittleEndian(destination[4..], FormatVersion);
@@ -307,7 +307,7 @@ public sealed class CatalogManager : ITableCatalog
 
         ushort tableCount = BinaryPrimitives.ReadUInt16LittleEndian(source[8..]);
         ushort payloadLength = BinaryPrimitives.ReadUInt16LittleEndian(source[10..]);
-        int endOffset = HeaderSize + payloadLength;
+        int endOffset = CatalogHeaderSize + payloadLength;
 
         if (endOffset > EngineConstants.PageSize)
         {
@@ -316,7 +316,7 @@ public sealed class CatalogManager : ITableCatalog
         }
 
         _tables.Clear();
-        int offset = HeaderSize;
+        int offset = CatalogHeaderSize;
         var seenFirstPages = new HashSet<uint>();
 
         for (int t = 0; t < tableCount; t++)

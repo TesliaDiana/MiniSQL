@@ -37,8 +37,8 @@ public class PageAndHeapEdgeTests
         page.PageType.Should().Be(SlottedPage.DataPageType);
         page.SlotCount.Should().Be(0);
         page.FreeSpacePointer.Should().Be(EngineConstants.PageSize);
-        page.DirectoryEnd.Should().Be(SlottedPage.HeaderSize);
-        page.ContiguousFreeSpace.Should().Be(EngineConstants.PageSize - SlottedPage.HeaderSize);
+        page.DirectoryEnd.Should().Be(SlottedPage.DataPageHeaderSize);
+        page.ContiguousFreeSpace.Should().Be(EngineConstants.PageSize - SlottedPage.DataPageHeaderSize);
         page.IsSlotOccupied(0).Should().BeFalse();
     }
 
@@ -52,8 +52,8 @@ public class PageAndHeapEdgeTests
 
         slot.Should().Be(0);
         page.FreeSpacePointer.Should().Be(EngineConstants.PageSize - 10);
-        page.DirectoryEnd.Should().Be(SlottedPage.HeaderSize + SlottedPage.SlotSize);
-        page.ContiguousFreeSpace.Should().Be(EngineConstants.PageSize - 10 - SlottedPage.HeaderSize - SlottedPage.SlotSize);
+        page.DirectoryEnd.Should().Be(SlottedPage.DataPageHeaderSize + SlottedPage.SlotSize);
+        page.ContiguousFreeSpace.Should().Be(EngineConstants.PageSize - 10 - SlottedPage.DataPageHeaderSize - SlottedPage.SlotSize);
         page.IsSlotOccupied(0).Should().BeTrue();
         page.IsSlotOccupied(1).Should().BeFalse();
     }

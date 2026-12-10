@@ -19,7 +19,7 @@ public class SlottedPageMutationTests
 
         for (int i = 0; i < slots.Length; i++)
         {
-            int position = SlottedPage.HeaderSize + i * SlottedPage.SlotSize;
+            int position = SlottedPage.DataPageHeaderSize + i * SlottedPage.SlotSize;
             BinaryPrimitives.WriteUInt16LittleEndian(raw.AsSpan(position), (ushort)slots[i].Offset);
             BinaryPrimitives.WriteUInt16LittleEndian(raw.AsSpan(position + 2), (ushort)slots[i].Length);
         }
@@ -44,7 +44,7 @@ public class SlottedPageMutationTests
 
         _ = SlottedPage.Initialize(raw, pageId: 5);
 
-        raw.Skip(SlottedPage.HeaderSize).Should().OnlyContain(b => b == 0);
+        raw.Skip(SlottedPage.DataPageHeaderSize).Should().OnlyContain(b => b == 0);
     }
 
     // ---------- Слоти за межами SlotCount та "напівтомбстоуни" ----------
@@ -230,7 +230,7 @@ public class SlottedPageMutationTests
 
         page.Compact();
 
-        page.FreeSpacePointer.Should().Be(SlottedPage.HeaderSize + SlottedPage.SlotSize);
+        page.FreeSpacePointer.Should().Be(SlottedPage.DataPageHeaderSize + SlottedPage.SlotSize);
         page.GetTupleBytes(slot).Length.Should().Be(SlottedPage.MaxTupleSize);
     }
 
@@ -361,8 +361,8 @@ public class SlottedPageMutationTests
         page.TryInsertTuple(new byte[10], out _).Should().BeTrue();
 
         // Байти слота 1 за межею SlotCount заповнені сміттям: вони не мають вплинути на розрахунок місця
-        BinaryPrimitives.WriteUInt16LittleEndian(raw.AsSpan(SlottedPage.HeaderSize + SlottedPage.SlotSize), 4000);
-        BinaryPrimitives.WriteUInt16LittleEndian(raw.AsSpan(SlottedPage.HeaderSize + SlottedPage.SlotSize + 2), 4000);
+        BinaryPrimitives.WriteUInt16LittleEndian(raw.AsSpan(SlottedPage.DataPageHeaderSize + SlottedPage.SlotSize), 4000);
+        BinaryPrimitives.WriteUInt16LittleEndian(raw.AsSpan(SlottedPage.DataPageHeaderSize + SlottedPage.SlotSize + 2), 4000);
 
         page.TryInsertTuple(new byte[SlottedPage.MaxTupleSize - 10 - SlottedPage.SlotSize], out _)
             .Should().BeTrue();

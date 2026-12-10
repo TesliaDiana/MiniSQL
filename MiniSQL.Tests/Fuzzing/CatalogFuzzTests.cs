@@ -36,7 +36,7 @@ public class CatalogFuzzTests
     public void Fuzzing_MutatedCatalogPage_ShouldOnlyThrowCorruptedPageException()
     {
         byte[] valid = BuildValidCatalogPage();
-        int usedBytes = CatalogManager.HeaderSize + BinaryPrimitives.ReadUInt16LittleEndian(valid.AsSpan(10));
+        int usedBytes = CatalogManager.CatalogHeaderSize + BinaryPrimitives.ReadUInt16LittleEndian(valid.AsSpan(10));
 
         var rng = new Random(555);
         int loaded = 0;
