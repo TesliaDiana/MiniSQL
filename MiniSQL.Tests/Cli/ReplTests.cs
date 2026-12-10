@@ -1,6 +1,8 @@
 using FluentAssertions;
 using MiniSQL.CLI;
 using MiniSQL.Core.Engine;
+using MiniSQL.Core.Parsing;
+using MiniSQL.Core.Exceptions;
 using Xunit;
 using MiniSQL.Tests.Fuzzing;
 
@@ -156,6 +158,35 @@ public sealed class ReplTests : IDisposable
     public void IsStatementComplete_ShouldIgnoreSemicolonsInsideStringsAndComments(string text, bool expected)
     {
         Repl.IsStatementComplete(text).Should().Be(expected);
+    }
+
+    [Fact]
+    public void IsStatementComplete_ShouldAgreeWithLexerOnRandomText()
+    {
+        const string alphabet = "ab1;'\"-/* \n\r\t(),.";
+        var rng = new Random(2026);
+
+        for (int i = 0; i < 20000; i++)
+        {
+            string text = string.Concat(Enumerable.Range(0, rng.Next(0, 25)).Select(_ => alphabet[rng.Next(alphabet.Length)]));
+
+            bool expected;
+            try
+            {
+                var tokens = new Lexer(text).Tokenize();
+                expected = tokens.Count >= 2 && tokens[^2].Type == TokenType.Semicolon;
+            }
+            catch (SqlSyntaxException ex) when (ex.Message.Contains("Unterminated"))
+            {
+                expected = false;
+            }
+            catch (SqlSyntaxException)
+            {
+                continue; // інша лексична помилка (наприклад, '!'): сканеру REPL вона не відома
+            }
+
+            Repl.IsStatementComplete(text).Should().Be(expected, $"text was: {text.Replace("\n", "\\n").Replace("\r", "\\r")}");
+        }
     }
 
     [Fact]
