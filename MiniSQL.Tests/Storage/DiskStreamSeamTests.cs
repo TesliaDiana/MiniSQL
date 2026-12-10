@@ -165,4 +165,13 @@ public class DiskStreamSeamTests
         write.Should().Throw<ObjectDisposedException>();
         flush.Should().Throw<ObjectDisposedException>();
     }
+
+        [Fact]
+    public void Constructor_WithTrailingPartialPageAfterSeveralPages_ShouldThrowCorruptedPage()
+    {
+        Action act = () => _ = new DiskStorageManager(
+            new TrickleStream(new byte[EngineConstants.PageSize * 2 + 100], maxChunk: 100), "torn");
+
+        act.Should().Throw<CorruptedPageException>().WithMessage("*not aligned*");
+    }
 }

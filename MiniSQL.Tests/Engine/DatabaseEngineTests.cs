@@ -200,6 +200,9 @@ public sealed class DatabaseEngineTests : IDisposable
 
         db.Query("CREATE TABLE d (name TEXT)");
         db.Query("SELECT * FROM d").Rows.Should().BeEmpty();
+
+        db.Query("INSERT INTO d VALUES ('x')");
+        db.Query("SELECT name FROM d").Rows.Should().Equal(T("x"));
     }
 
     // ---------- Життєвий цикл ----------

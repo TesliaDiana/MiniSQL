@@ -41,7 +41,17 @@ internal sealed class SpyDisk : IDiskManager
         _inner.WritePage(pageId, source);
     }
 
-    public uint AllocatePage() => _inner.AllocatePage();
+    public bool FailAllocate { get; set; }
+
+    public uint AllocatePage()
+    {
+        if (FailAllocate)
+        {
+            throw new StorageException("injected allocation failure");
+        }
+
+        return _inner.AllocatePage();
+    }
 
     public void Flush()
     {
