@@ -13,7 +13,12 @@ namespace MiniSQL.Tests.Differential;
 /// </summary>
 internal sealed record Stmt(string Sql, bool IsTotallyOrdered = false)
 {
+    public const string ReopenSql = "-- reopen engine";
+
     public bool IsQuery => Sql.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Службова інструкція: закрити й заново відкрити файл MiniSQL (SQLite лишається як є).</summary>
+    public bool IsReopen => Sql == ReopenSql;
 }
 
 /// <summary>Результат виконання інструкції одним рушієм, приведений до спільного вигляду.</summary>
@@ -47,12 +52,14 @@ internal sealed class DifferentialHarness : IDisposable
     private readonly string _dbPath = Path.Combine(
         Path.GetTempPath(), $"minisql_diff_{Guid.NewGuid():N}.db");
 
-    private readonly DatabaseEngine _mini;
+    private const int PoolSize = 4; // малий пул: часті витіснення сторінок і переходи між сторінками в UPDATE
+
+    private DatabaseEngine _mini;
     private readonly SqliteConnection _sqlite;
 
     public DifferentialHarness()
     {
-        _mini = DatabaseEngine.Open(_dbPath, poolSize: 8);
+        _mini = DatabaseEngine.Open(_dbPath, PoolSize);
         _sqlite = new SqliteConnection("Data Source=:memory:;Pooling=False");
         _sqlite.Open();
 
@@ -72,31 +79,40 @@ internal sealed class DifferentialHarness : IDisposable
     /// <returns>null, якщо рушії поводяться однаково; інакше опис розбіжності.</returns>
     public string? Execute(Stmt stmt)
     {
+        if (stmt.IsReopen)
+        {
+            _mini.Dispose();
+            _mini = DatabaseEngine.Open(_dbPath, PoolSize);
+            return CompareTables();
+        }
+
         string? problem = Compare(stmt, RunMini(stmt), RunSqlite(stmt));
         if (problem is not null)
         {
             return problem;
         }
 
-        if (!stmt.IsQuery)
+        // Після кожної зміни порівнюємо повний вміст обох таблиць
+        return stmt.IsQuery ? null : CompareTables();
+    }
+
+    private string? CompareTables()
+    {
+        foreach (string table in new[] { "t", "u" })
         {
-            // Після кожної зміни порівнюємо повний вміст обох таблиць
-            foreach (string table in new[] { "t", "u" })
+            var check = new Stmt($"SELECT * FROM {table}");
+            var mini = RunMini(check);
+            var sqlite = RunSqlite(check);
+
+            if (mini.Failed && sqlite.Failed)
             {
-                var check = new Stmt($"SELECT * FROM {table}");
-                var mini = RunMini(check);
-                var sqlite = RunSqlite(check);
+                continue; // інструкція вище відхилена обома: таблиці не змінювалися
+            }
 
-                if (mini.Failed && sqlite.Failed)
-                {
-                    continue; // інструкція вище відхилена обома: таблиці не змінювалися
-                }
-
-                problem = Compare(check, mini, sqlite);
-                if (problem is not null)
-                {
-                    return $"Table '{table}' differs after the statement.\n{problem}";
-                }
+            string? problem = Compare(check, mini, sqlite);
+            if (problem is not null)
+            {
+                return $"Table '{table}' differs after the statement.\n{problem}";
             }
         }
 

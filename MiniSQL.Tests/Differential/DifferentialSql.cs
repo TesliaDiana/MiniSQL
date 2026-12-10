@@ -54,6 +54,7 @@ internal static class DifferentialSql
         if (pick < 14) return InsertOp(rng, ids);
         if (pick < 17) return UpdateOp(rng);
         if (pick < 18) return DeleteOp(rng, ids);
+        if (pick == 18) return new Stmt(Stmt.ReopenSql);
         return SelectSingle(rng);
     }
 
@@ -341,6 +342,12 @@ internal static class DifferentialSql
         : rng.Next(6) == 0 ? "'" + LongText(rng) + "'"
         : "'" + RandomText(rng) + "'";
 
+    // Для u половина рядків довга: таблиця займає багато сторінок, пул на 4 сторінки витісняє їх постійно
+    private static string NullableLongText(Random rng) =>
+        rng.Next(8) == 0 ? "NULL"
+        : rng.Next(2) == 0 ? "'" + LongText(rng) + "'"
+        : "'" + RandomText(rng) + "'";
+
     private static string InsertT(Random rng, Ids ids, int rows)
     {
         var tuples = new List<string>();
@@ -358,7 +365,7 @@ internal static class DifferentialSql
         var tuples = new List<string>();
         for (int i = 0; i < rows; i++)
         {
-            tuples.Add($"({++ids.U}, {NullableInt(rng)}, {NullableDouble(rng)}, {NullableText(rng)})");
+            tuples.Add($"({++ids.U}, {NullableInt(rng)}, {NullableDouble(rng)}, {NullableLongText(rng)})");
         }
 
         return "INSERT INTO u VALUES " + string.Join(", ", tuples);
