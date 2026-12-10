@@ -190,6 +190,16 @@ public class ValueSemanticsTests
         missing.Should().Throw<ExecutionException>().WithMessage("*does not exist*");
     }
 
+    [Fact]
+    public void Schema_UnqualifiedLookupAfterJoin_ShouldMatchWholeNameAfterDotOnly()
+    {
+        var users = new Schema([new ColumnDef("id", DataType.Int32)]).WithTablePrefix("users");
+        var orders = new Schema([new ColumnDef("user_id", DataType.Int32)]).WithTablePrefix("orders");
+
+        // "id" є суфіксом "user_id", але не ".id": без точки в суфіксі виникла б двозначність
+        users.Combine(orders).GetColumnIndex("id").Should().Be(0);
+    }
+
     // ---------- RecordId, Token ----------
 
     [Fact]

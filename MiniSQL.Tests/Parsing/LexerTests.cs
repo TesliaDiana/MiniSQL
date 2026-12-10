@@ -171,6 +171,14 @@ public sealed class LexerTests
     }
 
     [Fact]
+    public void Tokenize_StringAndTextKeywords_ShouldBothMapToTextType()
+    {
+        var tokens = new Lexer("a STRING, b string, c TEXT").Tokenize();
+
+        tokens.Where(t => t.Type == TokenType.Text).Should().HaveCount(3);
+    }
+
+    [Fact]
     public void Tokenize_LoneCarriageReturn_ShouldStartNewLine()
     {
         var tokens = new Lexer("a\rb").Tokenize();

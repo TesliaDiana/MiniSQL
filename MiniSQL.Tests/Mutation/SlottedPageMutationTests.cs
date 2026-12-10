@@ -408,4 +408,18 @@ public class SlottedPageMutationTests
         act.Should().ThrowExactly<CorruptedPageException>().WithMessage("*compaction overflow*");
         raw.Should().Equal(before);
     }
+
+    [Fact]
+    public void Load_WithOverlapInsideWholeWordsOfALongSlot_ShouldThrow()
+    {
+        LoadOf(BuildRaw(2, 3000, (3000, 200), (3100, 10)))
+            .Should().ThrowExactly<CorruptedPageException>().WithMessage("*overlap*");
+    }
+
+    [Fact]
+    public void Load_WithOverlapInMiddleWordAboveLastWordBits_ShouldThrow()
+    {
+        LoadOf(BuildRaw(2, 3000, (3000, 170), (3110, 5)))
+            .Should().ThrowExactly<CorruptedPageException>().WithMessage("*overlap*");
+    }
 }

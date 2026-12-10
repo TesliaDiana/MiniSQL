@@ -165,6 +165,19 @@ public sealed class DatabaseEngineTests : IDisposable
         db.Query("SELECT * FROM a").Rows.Should().Equal(T(1));
     }
 
+    [Fact]
+    public void Open_OnFileWithMisalignedSize_ShouldReleaseTheFileHandle()
+    {
+        File.WriteAllBytes(_dbPath, new byte[100]);
+
+        Action open = () => DatabaseEngine.Open(_dbPath);
+        open.Should().Throw<CorruptedPageException>();
+
+        // Якщо дескриптор не звільнено, повторне ексклюзивне відкриття впаде (і на Linux, і на Windows)
+        Action reopen = () => new FileStream(_dbPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
+        reopen.Should().NotThrow();
+    }
+
     // ---------- Помилки ----------
 
     [Fact]
@@ -215,9 +228,9 @@ public sealed class DatabaseEngineTests : IDisposable
         Action open = () => DatabaseEngine.Open(_dbPath);
         open.Should().Throw<CorruptedPageException>().WithMessage("*magic header*");
 
-        // Якщо дескриптор файлу не звільнено, видалення впаде з IOException (особливо на Windows)
-        Action delete = () => File.Delete(_dbPath);
-        delete.Should().NotThrow();
+        // File.Delete на Linux успішний і для відкритого файлу, тому перевіряємо ексклюзивним відкриттям
+        Action reopen = () => new FileStream(_dbPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
+        reopen.Should().NotThrow();
     }
 
     [Fact]
