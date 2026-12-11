@@ -119,4 +119,19 @@ public class TableFormatterTests
 
         act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*at least 4*");
     }
+
+        [Fact]
+    public void Format_TruncationInTheMiddleOfAnEmoji_ShouldNotSplitTheSurrogatePair()
+    {
+        var schema = new Schema([new ColumnDef("s", DataType.String)]);
+        var result = QueryResult.ForQuery(schema, [T("ab\U0001F642cdef")]);
+
+        TableFormatter.Format(result, maxColumnWidth: 6).Should().Be(Lines(
+            "+-------+",
+            "| s     |",
+            "+-------+",
+            "| ab... |",
+            "+-------+",
+            "(1 row)"));
+    }
 }

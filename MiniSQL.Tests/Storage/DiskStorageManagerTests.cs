@@ -75,6 +75,27 @@ public sealed class DiskStorageManagerTests : IDisposable
     }
 
     [Fact]
+    public void WritePage_ShouldPlaceThePageAtPageIdTimesPageSizeInTheFile()
+    {
+        using (var disk = new DiskStorageManager(_tempDbPath))
+        {
+            disk.AllocatePage();
+            disk.AllocatePage();
+            byte[] page = new byte[EngineConstants.PageSize];
+            page[0] = 0xAB;
+            page[EngineConstants.PageSize - 1] = 0xCD;
+            disk.WritePage(1, page);
+        }
+
+        byte[] file = File.ReadAllBytes(_tempDbPath);
+
+        file.Length.Should().Be(2 * EngineConstants.PageSize);
+        file[0].Should().Be(0);
+        file[EngineConstants.PageSize].Should().Be(0xAB);
+        file[2 * EngineConstants.PageSize - 1].Should().Be(0xCD);
+    }
+
+    [Fact]
     public void Constructor_ShouldThrowCorruptedPageException_WhenFileSizeNotMultipleOf4096()
     {
         File.WriteAllBytes(_tempDbPath, new byte[100]);

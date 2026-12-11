@@ -368,6 +368,24 @@ public class StorageMutationTests
         heap.GetTuple(updated).Should().Be(maximum);
     }
 
+    [Fact]
+    public void Heap_InsertRightAfterANewPageWasAllocated_ShouldStartFromThatPage()
+    {
+        using var pool = new BufferPoolManager(new InMemoryDiskManager(), poolSize: 8);
+        var heap = new TableHeap(pool, TableHeap.CreateFirstPage(pool), StringSchema);
+        string big = new('x', 1500); // два рядки на сторінку
+
+        for (int i = 0; i < 19; i++)
+        {
+            heap.InsertTuple(Text(big)); // 19-й рядок виділяє десяту сторінку
+        }
+
+        pool.ResetStatistics();
+        heap.InsertTuple(Text(big));
+
+        (pool.CacheHits + pool.CacheMisses).Should().Be(1);
+    }
+
     // ---------- DiskStorageManager ----------
 
     [Fact]
