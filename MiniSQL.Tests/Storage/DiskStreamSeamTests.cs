@@ -99,6 +99,17 @@ public class DiskStreamSeamTests
     }
 
     [Fact]
+    public void WritePage_WithBufferLargerThanOnePage_ShouldWriteExactlyOnePage()
+    {
+        using var disk = new DiskStorageManager(new TrickleStream([], maxChunk: 100), "x");
+        disk.AllocatePage();
+
+        disk.WritePage(0, new byte[EngineConstants.PageSize * 2]);
+
+        disk.PageCount.Should().Be(1);
+    }
+
+    [Fact]
     public void ReadPage_WhenStreamEndsEarlierThanItsLength_ShouldThrowStorageException()
     {
         // Потік обіцяє одну сторінку, але даних у ньому немає

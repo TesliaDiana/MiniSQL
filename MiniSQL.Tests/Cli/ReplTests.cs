@@ -190,6 +190,19 @@ public sealed class ReplTests : IDisposable
     }
 
     [Fact]
+    public void Run_WhenEngineThrowsANonMiniSqlException_ShouldReportInternalErrorAndFlushFailure()
+    {
+        var db = DatabaseEngine.Open(_dbPath);
+        db.Dispose(); // після Dispose рушій кидає ObjectDisposedException, а це не MiniSqlException
+        var output = new StringWriter();
+
+        new Repl(db, new StringReader("SELECT 1 FROM t;\n"), output, interactive: false).Run();
+
+        output.ToString().Should().Contain("Internal error (ObjectDisposedException)");
+        output.ToString().Should().Contain("Error: could not flush changes to disk");
+    }
+
+    [Fact]
     public void Run_TwoStatementsInOneInput_ShouldFlushAfterTheInsertBeforeTheSelectPrints()
     {
         var disk = new SpyDisk();

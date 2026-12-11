@@ -312,4 +312,14 @@ public sealed class DatabaseEngineTests : IDisposable
         open.Should().Throw<StorageException>().WithMessage("*injected write failure*");
         disk.IsDisposed.Should().BeTrue();
     }
+
+    [Fact]
+    public void Open_WhenFileIsHeldByAnotherEngine_ShouldThrowIOExceptionAndNotMiniSqlException()
+    {
+        using var first = OpenDb();
+
+        Action second = () => DatabaseEngine.Open(_dbPath);
+
+        second.Should().Throw<IOException>();
+    }
 }

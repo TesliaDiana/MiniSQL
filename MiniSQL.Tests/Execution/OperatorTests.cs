@@ -282,6 +282,15 @@ public sealed class OperatorTests : IDisposable
     }
 
     [Fact]
+    public void Limit_WithZeroOffset_ShouldBeAcceptedAndReturnAllRows()
+    {
+        new LimitOperator(Five(), limit: null, offset: 0).ReadAll()
+            .Select(r => r[0].AsInt32).Should().Equal(1, 2, 3, 4, 5);
+        new LimitOperator(Five(), limit: 2, offset: 0).ReadAll()
+            .Select(r => r[0].AsInt32).Should().Equal(1, 2);
+    }
+
+    [Fact]
     public void Limit_OffsetOnly_ShouldReturnRemainingRows()
     {
         new LimitOperator(Five(), limit: null, offset: 3).ReadAll()
