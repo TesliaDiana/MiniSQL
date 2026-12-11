@@ -179,23 +179,21 @@ MINISQL_DIFF_SEEDS=2000 dotnet test --filter "FullyQualifiedName~Differential"  
 |---|---|---|
 | Покриття рядків (`MiniSQL.Core`) | > 90 % | **98,7 %** (3379 із 3421) |
 | Покриття гілок | > 90 % | **96,1 %** (1312 із 1364) |
-| Mutation Score | ≥ 85 % | **96,57 %** (1501 вбито, 48 таймаутів, 51 вижив, 4 без покриття, із 1604 оцінених мутантів) |
+| Mutation Score | ≥ 85 % | **97,81 %** (1499 вбито, 62 таймаутів, 32 вижив, 3 без покриття, із 1596 оцінених мутантів) |
 | Cache Hit Ratio LRU на гарячих даних | > 85 % | **89,2 % – 99,0 %** (перевіряється тестом `BufferPoolHitRatioTests`) |
 
 Mutation Score вище виміряно конфігурацією `stryker-config.json` (без рядкових мутантів і без повільних тестів). Конфігурація `stryker-config.full.json` (рівень Complete, рядкові мутанти й повільні тести включено) дає **97,14 %** (1679 вбито, 188 таймаутів, 29 вижило, 26 без покриття, із 1922 оцінених). Обидва запуски: Stryker.NET 4.8.1.
 
-Живі мутанти (56 вижило й 4 без покриття) еквівалентні, тобто не змінюють спостережуваної поведінки, або недосяжні. Їх можна розбити на такі групи:
+Живі мутанти не змінюють спостережуваної поведінки або недосяжні. Основні групи:
 
-- дублюючі перевірки `ThrowIfNull` та `ThrowIfDisposed` (нижній шар кидає той самий виняток), а також дублі `Close`/`Dispose` у `SeqScanOperator` та `DatabaseEngine`;
-- очищення `_tailHints` у `CatalogManager.DropTable` (сторінки не перевикористовуються, тож залишена підказка нічого не ламає);
-- прапорці `isDirty` у `CatalogManager` та `TableHeap` (сторінка вже брудна) і `Flush(flushToDisk)`, який не спостерігається з тесту;
-- `<=` замість `<` у циклах по слотах (`SlottedPage`, `TableHeap.Scan`): слот за межами `SlotCount` усе одно вважається відсутнім, а в парсері `minBp` ніколи не дорівнює пріоритету оператора;
-- запис нулів у вже обнулений буфер (зарезервовані байти заголовків, `destination.Clear()`) і `checked` на значеннях, що не можуть переповнитися на сторінці в 4096 байтів;
-- недосяжні захисні гілки (`Parser.Peek`, `ExpressionEvaluator.ToDouble`, перевірка розміру в `WriteCatalogToBuffer`, приватний `GetEnumerator` у `JoinedRow`);
-- невикористані приватні поля `DataValue` (`_boolValue` для не-булевих значень) та параметр `encoderShouldEmitUTF8Identifier`;
-- взаємозамінні форми виразів: `a ?? b` проти `b ?? a`, коли один операнд `null`; `||` проти `&&` після `TryGet…`, де вихідний об'єкт при `false` завжди `null`.
-
-Не покрито 42 рядки із 3421 (деталі в `coverage-report/index.html`). Stryker у безпечному режимі пропустив мутанти в п'яти методах (`TableHeap.InsertSerializedTuple`, `CatalogManager.CreateTable`, `DropTable`, `LoadCatalogFromBuffer`, `ExpressionEvaluator.EvaluateComparison`): після його перетворень вони не компілюються. Ці методи покриті тестами, але в Mutation Score не враховані.
+- прапорці `isDirty` у `CatalogManager` та `TableHeap` (`NewPage` уже позначає сторінку брудною);
+- запис нулів у вже обнулений буфер, `checked` на значеннях, що не можуть переповнитися, та параметр `encoderShouldEmitUTF8Identifier`;
+- дублюючі перевірки (`ArgumentNullException.ThrowIfNull`, `ThrowIfDisposed`, повторний `Close`/`Dispose`): нижній шар кидає той самий виняток;
+- `SeqScanOperator`: `TableHeap.Scan` не тримає ресурсів між `yield`, тому `Dispose` перебору не спостерігається;
+- `<=` замість `<` у циклах по слотах і порівняннях біндінг-пріоритетів, зсуви `>>>` проти `>>` на невід'ємних числах, `|=` проти `^=` на нульових бітах;
+- недосяжні захисні гілки (`Parser.Peek`, `ExpressionEvaluator.ToDouble`, приватний `GetEnumerator` у `JoinedRow`, перевірка розміру буфера в `WriteCatalogToBuffer`);
+- невикористані приватні поля `DataValue` (`_boolValue` для не-булевих значень).
+Не покрито 42 рядки із 3421 (деталі в `coverage-report/index.html`). Stryker у безпечному режимі пропустив мутанти в шести методах (`TableHeap.InsertSerializedTuple`, `CatalogManager.CreateTable`, `DropTable`, `LoadCatalogFromBuffer`, `ExpressionEvaluator.EvaluateComparison`, `RowValidator.Build`): після його перетворень вони не компілюються. Ці методи покриті тестами, але в Mutation Score не враховані.
 
 Покриття та мутаційний аналіз:
 
