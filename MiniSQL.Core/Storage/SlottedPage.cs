@@ -20,7 +20,6 @@ public readonly ref struct SlottedPage
     private const int SlotCountOffset = 8;
     private const int FreeSpacePointerOffset = 10;
     private const int PageTypeOffset = 12;
-    private const int ReservedOffset = 14;
 
     private readonly Span<byte> _data;
 
@@ -42,8 +41,8 @@ public readonly ref struct SlottedPage
         page.NextPageId = EngineConstants.InvalidPageId;
         page.SlotCount = 0;
         page.FreeSpacePointer = EngineConstants.PageSize;
+        // Байти 14–15 (Reserved) уже нульові після buffer.Clear()
         page.PageType = DataPageType;
-        BinaryPrimitives.WriteUInt16LittleEndian(buffer[ReservedOffset..], 0);
         return page;
     }
 

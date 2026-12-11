@@ -194,9 +194,11 @@ public sealed class Binder
 
         if (stmt.Joins is not null)
         {
-            for (int joinIndex = 0; joinIndex < stmt.Joins.Count; joinIndex++)
+            // Імена всіх таблиць із JOIN: потрібні лише для повідомлення, коли ON називає таблицю, приєднану пізніше
+            var joinedTableNames = stmt.Joins.Select(j => j.TableName).ToArray();
+
+            foreach (var join in stmt.Joins)
             {
-                var join = stmt.Joins[joinIndex];
                 var joinTable = _catalog.GetTable(join.TableName);
                 if (scopeTables.Any(t => string.Equals(t.Name, joinTable.Name, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -205,8 +207,7 @@ public sealed class Binder
                 }
 
                 scopeTables.Add(joinTable);
-                var laterTableNames = stmt.Joins.Skip(joinIndex + 1).Select(j => j.TableName).ToArray();
-                var condition = BindCondition(join.Condition, new BindScope(scopeTables, laterTableNames), "ON");
+                var condition = BindCondition(join.Condition, new BindScope(scopeTables, joinedTableNames), "ON");
                 boundJoins.Add(new BoundJoin(joinTable, condition));
             }
         }
@@ -694,11 +695,11 @@ public sealed class Binder
         private readonly ColumnDef[] _columns;
         private readonly Schema _lookupSchema;
         private readonly bool _isJoin;
-        private readonly IReadOnlyCollection<string> _laterTableNames;
+        private readonly IReadOnlyCollection<string> _joinedTableNames;
 
-        public BindScope(IReadOnlyList<TableMetadata> tables, IReadOnlyCollection<string>? laterTableNames = null)
+        public BindScope(IReadOnlyList<TableMetadata> tables, IReadOnlyCollection<string>? joinedTableNames = null)
         {
-            _laterTableNames = laterTableNames ?? Array.Empty<string>();
+            _joinedTableNames = joinedTableNames ?? Array.Empty<string>();
             _tables = [.. tables];
             _isJoin = _tables.Length > 1;
             _columns = _tables.SelectMany(t => t.Schema.Columns).ToArray();
@@ -724,7 +725,7 @@ public sealed class Binder
 
             if (owner is null)
             {
-                if (_laterTableNames.Any(n => string.Equals(n, tableName, StringComparison.OrdinalIgnoreCase)))
+                if (_joinedTableNames.Any(n => string.Equals(n, tableName, StringComparison.OrdinalIgnoreCase)))
                 {
                     throw new ExecutionException(
                         $"Table '{tableName}' is joined after this condition: an ON condition can reference only " +

@@ -2,25 +2,17 @@
 Binder.cs:579 [Survived] Null coalescing mutation (left to right) => right.ResultType?? left.ResultType    | return new BoundBinaryExpression(left, op, right, left.ResultType ?? right.ResultType);
 Binder.cs:705 [Survived] Conditional (true) mutation => (true?_tables.Select(t => t.Schema.WithTablePrefix(t.Name)).Aggregate((acc, next) => acc.Combine(next))
 :_tables[0].Schema)    | _lookupSchema = _isJoin
-ColumnDef.cs:28 [NoCoverage] Block removal mutation => {}    | {
 DataValue.cs:27 [Survived] Boolean mutation => true    | public static DataValue FromInt32(int value) => new(DataType.Int32, value, 0d, false, null);
 DataValue.cs:30 [Survived] Boolean mutation => true    | value is null ? Null : new(DataType.String, 0, 0d, false, value);
 DataValue.cs:34 [Survived] Boolean mutation => true    | public static DataValue FromDouble(double value) => new(DataType.Double, 0, value, false, null);
-Schema.cs:21 [Survived] Statement mutation => ;    | ArgumentNullException.ThrowIfNull(columns);
-Tuple.cs:14 [Survived] Statement mutation => ;    | ArgumentNullException.ThrowIfNull(values);
 DatabaseEngine.cs:75 [Survived] Statement mutation => ;    | try { pool?.Dispose(); } catch { }
-DatabaseEngine.cs:91 [Survived] Statement mutation => ;    | ArgumentNullException.ThrowIfNull(sql);
-DatabaseEngine.cs:114 [Survived] Statement mutation => ;    | ArgumentNullException.ThrowIfNull(sql);
-DatabaseEngine.cs:126 [Survived] Statement mutation => ;    | ThrowIfDisposed();
-DatabaseEngine.cs:134 [Survived] Statement mutation => ;    | return;
 ExpressionEvaluator.cs:234 [Survived] Remove checked expression => a / b    | BinaryOperator.Divide => checked(a / b),
 ExpressionEvaluator.cs:297 [NoCoverage] Null coalescing mutation (remove left) => "NULL"    | _ => throw new ExecutionException($"Expected numeric value, but got {value.Type?.ToString() ?? "NULL"}.")
+LimitOperator.cs:25 [Survived] Equality mutation => <= 0    | if (offset is < 0)
 NestedLoopJoinOperator.cs:104 [NoCoverage] Linq method mutation (Concat() to Except()) => _left.Except    | public IEnumerator<DataValue> GetEnumerator() => _left.Concat(_right).GetEnumerator();
 SeqScanOperator.cs:23 [Survived] Statement mutation => ;    | _enumerator?.Dispose();
 SeqScanOperator.cs:39 [Survived] Statement mutation => ;    | _enumerator?.Dispose();
 SeqScanOperator.cs:45 [Survived] Statement mutation => ;    | Close();
-Lexer.cs:129 [Survived] Statement mutation => ;    | Advance();
-Lexer.cs:130 [Survived] Statement mutation => ;    | Advance();
 Parser.cs:105 [Survived] Conditional (true) mutation => (true?_tokens[_position + offset] :_tokens[^1])    | _position + offset < _tokens.Count ? _tokens[_position + offset] : _tokens[^1];
 Parser.cs:105 [Survived] Equality mutation => _position + offset <= _tokens.Count    | _position + offset < _tokens.Count ? _tokens[_position + offset] : _tokens[^1];
 Parser.cs:105 [Survived] Arithmetic mutation => _position - offset    | _position + offset < _tokens.Count ? _tokens[_position + offset] : _tokens[^1];
@@ -36,7 +28,6 @@ CatalogManager.cs:271 [Survived] Remove checked expression => (ushort)(offset - 
 CatalogManager.cs:275 [Survived] Statement mutation => ;    | BinaryPrimitives.WriteUInt16LittleEndian(destination[6..], CatalogPageType);
 CatalogManager.cs:276 [Survived] Remove checked expression => (ushort)_tables.Count    | BinaryPrimitives.WriteUInt16LittleEndian(destination[8..], checked((ushort)_tables.Count));
 CatalogManager.cs:278 [Survived] Statement mutation => ;    | BinaryPrimitives.WriteUInt32LittleEndian(destination[12..], 0);
-DiskStorageManager.cs:66 [Survived] Statement mutation => ;    | ThrowIfDisposed();
 DiskStorageManager.cs:111 [Survived] Statement mutation => ;    | ThrowIfDisposed();
 DiskStorageManager.cs:129 [Survived] Statement mutation => ;    | file.Flush(flushToDisk: true);
 DiskStorageManager.cs:129 [Survived] Boolean mutation => false    | file.Flush(flushToDisk: true);
@@ -44,13 +35,11 @@ SlottedPage.cs:46 [Survived] Statement mutation => ;    | BinaryPrimitives.Write
 SlottedPage.cs:102 [Survived] Equality mutation => i <= count    | for (ushort i = 0; i < count; i++)
 SlottedPage.cs:356 [Survived] Equality mutation => overlappingSlot <= 0    | if (overlappingSlot < 0 && !TryMarkRange(occupied, offset, offset + length))
 SlottedPage.cs:369 [Survived] Equality mutation => overlappingSlot > 0    | if (overlappingSlot >= 0)
-SlottedPage.cs:373 [Survived] Arithmetic mutation => badOffset - badLength    | $"Corrupted slot {overlappingSlot}: bytes [{badOffset}..{badOffset + badLength}) overlap another live slot.");
 SlottedPage.cs:380 [Survived] Bitwise mutation => start >>> 6    | int firstWord = start >> 6;
 SlottedPage.cs:381 [Survived] Bitwise mutation => (end - 1) >>> 6    | int lastWord = (end - 1) >> 6;
 SlottedPage.cs:395 [Survived] OrAssignmentExpression to ExclusiveOrAssignmentExpression mutation => bits[word] ^= mask    | bits[word] |= mask;
 TableHeap.cs:46 [Survived] Boolean mutation => true    | bool isDirty = false;
 TableHeap.cs:51 [Survived] Boolean mutation => false    | isDirty = true;
 TableHeap.cs:62 [Survived] Statement mutation => ;    | ArgumentNullException.ThrowIfNull(tuple);
-TableHeap.cs:131 [Survived] Statement mutation => ;    | ArgumentNullException.ThrowIfNull(newTuple);
 TableHeap.cs:201 [Survived] Equality mutation => slotId <= slotCount    | for (ushort slotId = 0; slotId < slotCount; slotId++)
 TupleSerializer.cs:11 [Survived] Boolean mutation => true    | new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);

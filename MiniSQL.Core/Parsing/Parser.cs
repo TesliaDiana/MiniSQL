@@ -192,9 +192,9 @@ public sealed class Parser
             Expect(TokenType.Null, "Expected 'NULL' after 'NOT' in column constraint.");
             isNullable = false;
         }
-        else if (Match(TokenType.Null))
+        else
         {
-            isNullable = true;
+            Match(TokenType.Null); // явне NULL означає те саме, що значення за замовчуванням
         }
 
         return new ColumnDefinitionNode(name, typeKind, maxLength, isNullable);
