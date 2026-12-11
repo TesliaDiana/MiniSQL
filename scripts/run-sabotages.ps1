@@ -131,6 +131,114 @@ $sabotages = @(
     ) },
     @{ Id = "S38"; Title = "CONTROL: unqualified column lookup after JOIN matches any suffix"; Edits = @(
         @{ File = "$core/Common/Schema.cs"; Old = 'string suffix = "." + columnName;'; New = 'string suffix = columnName;' }
+    ) },
+    @{ Id = "S39"; Title = "Off-by-one in tuple bounds check rejects a tuple ending exactly at page end"; Edits = @(
+        @{ File = "$core/Storage/SlottedPage.cs"; Old = 'if (offset < FreeSpacePointer || offset + length > EngineConstants.PageSize)'; New = 'if (offset < FreeSpacePointer || offset + length >= EngineConstants.PageSize)' }
+    ) },
+    @{ Id = "S40"; Title = "Max tuple size comparison is off by one, so a maximum-size tuple is rejected"; Edits = @(
+        @{ File = "$core/Storage/SlottedPage.cs"; Old = 'if (tupleBytes.Length > MaxTupleSize)'; New = 'if (tupleBytes.Length >= MaxTupleSize)' }
+    ) },
+    @{ Id = "S41"; Title = "Directory space requirement inverted: slot bytes counted only when reusing a slot"; Edits = @(
+        @{ File = "$core/Storage/SlottedPage.cs"; Old = 'int directoryBytesNeeded = reusableSlot == -1 ? SlotSize : 0;'; New = 'int directoryBytesNeeded = reusableSlot == -1 ? 0 : SlotSize;' }
+    ) },
+    @{ Id = "S42"; Title = "New page free-space pointer initialized one byte short of page end"; Edits = @(
+        @{ File = "$core/Storage/SlottedPage.cs"; Old = 'page.FreeSpacePointer = EngineConstants.PageSize;'; New = 'page.FreeSpacePointer = EngineConstants.PageSize - 1;' }
+    ) },
+    @{ Id = "S43"; Title = "Cache hit no longer removes the page from the replacer, so a pinned page can be evicted"; Edits = @(
+        @{ File = "$core/Storage/BufferPoolManager.cs"; Old = '_replacer.Pin(pageId);'; New = '' }
+    ) },
+    @{ Id = "S45"; Title = "Re-unpinned page moved to LRU head instead of MRU tail"; Edits = @(
+        @{ File = "$core/Storage/LruReplacer.cs"; Old = '_lruList.AddLast(existingNode);'; New = '_lruList.AddFirst(existingNode);' }
+    ) },
+    @{ Id = "S46"; Title = "AllocatePage returns an id one past the end, leaving a hole in the file"; Edits = @(
+        @{ File = "$core/Storage/DiskStorageManager.cs"; Old = 'uint newPageId = PageCount;'; New = 'uint newPageId = PageCount + 1;' }
+    ) },
+    @{ Id = "S47"; Title = "DeleteTuple never marks the page dirty, so deletions can be lost on eviction"; Edits = @(
+        @{ File = "$core/Storage/TableHeap.cs"; Old = '_bufferPool.UnpinPage(rid.PageId, isDirty: deleted);'; New = '_bufferPool.UnpinPage(rid.PageId, isDirty: false);' }
+    ) },
+    @{ Id = "S48"; Title = "String length check uses >=, so an empty string at the end of a tuple is reported as corrupted"; Edits = @(
+        @{ File = "$core/Storage/TupleSerializer.cs"; Old = 'if (offset + strByteLength > source.Length)'; New = 'if (offset + strByteLength >= source.Length)' }
+    ) },
+    @{ Id = "S49"; Title = "CRLF line break counted twice because the lookahead check is inverted"; Edits = @(
+        @{ File = "$core/Parsing/Lexer.cs"; Old = 'if (IsAtEnd || _source[_position] != ''\n'')'; New = 'if (IsAtEnd || _source[_position] == ''\n'')' }
+    ) },
+    @{ Id = "S50"; Title = "Decimal point no longer requires a following digit, so '1.' becomes a float"; Edits = @(
+        @{ File = "$core/Parsing/Lexer.cs"; Old = 'if (!IsAtEnd && Current == ''.'' && IsAsciiDigit(PeekNext()))'; New = 'if (!IsAtEnd && Current == ''.'')' }
+    ) },
+    @{ Id = "S51"; Title = "FLOAT keyword mapped to Int token instead of Double"; Edits = @(
+        @{ File = "$core/Parsing/Lexer.cs"; Old = '["FLOAT"] = TokenType.Double'; New = '["FLOAT"] = TokenType.Int' }
+    ) },
+    @{ Id = "S52"; Title = "Line comment detection uses || instead of &&, so a lone '-' starts a comment"; Edits = @(
+        @{ File = "$core/Parsing/Lexer.cs"; Old = 'if (Current == ''-'' && PeekNext() == ''-'')'; New = 'if (Current == ''-'' || PeekNext() == ''-'')' }
+    ) },
+    @{ Id = "S53"; Title = "'<' token produced as LessOrEqual"; Edits = @(
+        @{ File = "$core/Parsing/Lexer.cs"; Old = ': new Token(TokenType.Less, "<", startLine, startCol),'; New = ': new Token(TokenType.LessOrEqual, "<", startLine, startCol),' }
+    ) },
+    @{ Id = "S54"; Title = "'>=' token produced as Greater"; Edits = @(
+        @{ File = "$core/Parsing/Lexer.cs"; Old = '? new Token(TokenType.GreaterOrEqual, ">=", startLine, startCol)'; New = '? new Token(TokenType.Greater, ">=", startLine, startCol)' }
+    ) },
+    @{ Id = "S55"; Title = "Escaped quote check peeks one character too far, so '' inside a string ends the literal"; Edits = @(
+        @{ File = "$core/Parsing/Lexer.cs"; Old = 'if (!IsAtEnd && Current == ''\'''')'; New = 'if (!IsAtEnd && PeekNext() == ''\'''')' }
+    ) },
+    @{ Id = "S58"; Title = "PeekNext bounds check off by one, causing IndexOutOfRange on the last character"; Edits = @(
+        @{ File = "$core/Parsing/Lexer.cs"; Old = '_position + 1 < _source.Length'; New = '_position + 1 <= _source.Length' }
+    ) },
+    @{ Id = "S59"; Title = "NullBitmap byte length uses truncating division, so tables with fewer than 8 columns get a 0-byte bitmap"; Edits = @(
+        @{ File = "$core/Common/NullBitmap.cs"; Old = 'return (columnCount + 7) / 8;'; New = 'return columnCount / 8;' }
+    ) },
+    @{ Id = "S60"; Title = "NullBitmap.IsNull comparison inverted"; Edits = @(
+        @{ File = "$core/Common/NullBitmap.cs"; Old = 'return (bitmap[byteIndex] & bitMask) != 0;'; New = 'return (bitmap[byteIndex] & bitMask) == 0;' }
+    ) },
+    @{ Id = "S61"; Title = "Two NULLs compare as NULL < NULL instead of equal (CompareTo returns 1 for NULL vs NULL ordering side)"; Edits = @(
+        @{ File = "$core/Common/DataValue.cs"; Old = 'return other.IsNull ? 0 : -1;'; New = 'return other.IsNull ? 0 : 1;' }
+    ) },
+    @{ Id = "S62"; Title = "Surrogate vs non-surrogate ordering reversed in code point comparison"; Edits = @(
+        @{ File = "$core/Common/DataValue.cs"; Old = 'return xIsSurrogate ? 1 : -1;'; New = 'return xIsSurrogate ? -1 : 1;' }
+    ) },
+    @{ Id = "S63"; Title = "Double equality uses == instead of Equals, so NaN no longer equals NaN"; Edits = @(
+        @{ File = "$core/Common/DataValue.cs"; Old = 'DataType.Double => _doubleValue.Equals(other._doubleValue)'; New = 'DataType.Double => _doubleValue == other._doubleValue' }
+    ) },
+    @{ Id = "S64"; Title = "Column name lookup made case-sensitive"; Edits = @(
+        @{ File = "$core/Common/Schema.cs"; Old = '_nameToIndex = new Dictionary<string, int>(_columns.Length, StringComparer.OrdinalIgnoreCase);'; New = '_nameToIndex = new Dictionary<string, int>(_columns.Length, StringComparer.Ordinal);' }
+    ) },
+    @{ Id = "S65"; Title = "Schema.Combine concatenates columns in the wrong order"; Edits = @(
+        @{ File = "$core/Common/Schema.cs"; Old = 'return new Schema(_columns.Concat(other._columns));'; New = 'return new Schema(other._columns.Concat(_columns));' }
+    ) },
+    @{ Id = "S66"; Title = "Tuple.Concat copies right values to index 0, overwriting the left part"; Edits = @(
+        @{ File = "$core/Common/Tuple.cs"; Old = 'Array.Copy(right._values, 0, combined, left._values.Length, right._values.Length);'; New = 'Array.Copy(right._values, 0, combined, 0, right._values.Length);' }
+    ) },
+    @{ Id = "S67"; Title = "SELECT result reports returned row count as RowsAffected"; Edits = @(
+        @{ File = "$core/Engine/QueryResult.cs"; Old = 'return new QueryResult(schema, rows, 0, $"{rows.Count} row(s) returned.");'; New = 'return new QueryResult(schema, rows, rows.Count, $"{rows.Count} row(s) returned.");' }
+    ) },
+    @{ Id = "S68"; Title = "New-database detection checks for exactly one page instead of an empty file"; Edits = @(
+        @{ File = "$core/Engine/DatabaseEngine.cs"; Old = 'bool isNew = disk.PageCount == 0;'; New = 'bool isNew = disk.PageCount == 1;' }
+    ) },
+    @{ Id = "S70"; Title = "DELETE without a WHERE clause deletes nothing because the null check is inverted"; Edits = @(
+        @{ File = "$core/Execution/DeleteExecutor.cs"; Old = 'if (statement.WhereClause is null ||'; New = 'if (statement.WhereClause is not null &&' }
+    ) },
+    @{ Id = "S71"; Title = "LIMIT/OFFSET placed before ORDER BY in the plan, so limiting happens on unsorted rows"; Edits = @(
+        @{ File = "$core/Execution/SelectPlanner.cs"; Old = 'if (statement.OrderBy.Count > 0)'; New = 'if (statement.OrderBy.Count > 1)' }
+    ) },
+    @{ Id = "S72"; Title = "LIMIT check uses > instead of >=, returning one row too many"; Edits = @(
+        @{ File = "$core/Execution/LimitOperator.cs"; Old = 'if (_limit.HasValue && _returned >= _limit.Value)'; New = 'if (_limit.HasValue && _returned > _limit.Value)' }
+    ) },
+    @{ Id = "S73"; Title = "OFFSET skip loop stops one row early"; Edits = @(
+        @{ File = "$core/Execution/LimitOperator.cs"; Old = 'while (_skipped < _offset)'; New = 'while (_skipped < _offset - 1)' }
+    ) },
+    @{ Id = "S74"; Title = "AND returns TRUE when one operand is NULL (NULL check dropped from three-valued logic)"; Edits = @(
+        @{ File = "$core/Execution/ExpressionEvaluator.cs"; Old = 'if (left.IsNull || right.IsNull)'; New = 'if (left.IsNull && right.IsNull)' }
+    ) },
+    @{ Id = "S75"; Title = "IS NULL / IS NOT NULL negation swapped"; Edits = @(
+        @{ File = "$core/Execution/ExpressionEvaluator.cs"; Old = 'return DataValue.FromBoolean(expr.IsNegated ? !value.IsNull : value.IsNull);'; New = 'return DataValue.FromBoolean(expr.IsNegated ? value.IsNull : !value.IsNull);' }
+    ) },
+    @{ Id = "S76"; Title = "Division by zero check for Int32 ignored (divisor compared to 1 instead of 0)"; Edits = @(
+        @{ File = "$core/Execution/ExpressionEvaluator.cs"; Old = 'if (op == BinaryOperator.Divide && b == 0)'; New = 'if (op == BinaryOperator.Divide && b == 1)' }
+    ) },
+    @{ Id = "S77"; Title = "JoinedRow indexer uses wrong boundary, so the first right-side column is read from the left row"; Edits = @(
+        @{ File = "$core/Execution/NestedLoopJoinOperator.cs"; Old = 'index < _left.Count ? _left[index] : _right[index - _left.Count];'; New = 'index <= _left.Count ? _left[index] : _right[index - _left.Count];' }
+    ) },
+    @{ Id = "S78"; Title = "DESC sort direction not applied: comparison result is no longer negated"; Edits = @(
+        @{ File = "$core/Execution/SortOperator.cs"; Old = 'return _orderBy[i].IsDescending ? -cmp : cmp;'; New = 'return _orderBy[i].IsDescending ? cmp : -cmp;' }
     ) }
 )
 
