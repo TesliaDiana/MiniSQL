@@ -1,7 +1,7 @@
 # Запуск з кореня репозиторію:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-sabotages.ps1
 # Один саботаж:  ... -File scripts/run-sabotages.ps1 -Only S03
-param([string]$Only = "")
+param([string]$Only = "", [string]$Extra = "", [switch]$ExtraOnly)
 
 if (git status --porcelain --untracked-files=no) {
     Write-Host "Uncommitted changes in tracked files. Commit or stash them first."
@@ -112,8 +112,32 @@ $sabotages = @(
     ) },
     @{ Id = "S32"; Title = "UPDATE assignments see already-updated values (a = b, b = a)"; Edits = @(
         @{ File = "$core/Execution/UpdateExecutor.cs"; Old = 'values[assignment.ColumnIndex] = ExpressionEvaluator.Evaluate(assignment.Value, tuple.Values);'; New = 'values[assignment.ColumnIndex] = ExpressionEvaluator.Evaluate(assignment.Value, values);' }
+    ) },
+    @{ Id = "S33"; Title = "String length prefix stored big-endian in tuples"; Edits = @(
+        @{ File = "$core/Storage/TupleSerializer.cs"; Old = 'BinaryPrimitives.WriteUInt16LittleEndian(destination[offset..], (ushort)byteCount);'; New = 'BinaryPrimitives.WriteUInt16BigEndian(destination[offset..], (ushort)byteCount);' },
+        @{ File = "$core/Storage/TupleSerializer.cs"; Old = 'BinaryPrimitives.ReadUInt16LittleEndian(source.Slice(offset, sizeof(ushort)))'; New = 'BinaryPrimitives.ReadUInt16BigEndian(source.Slice(offset, sizeof(ushort)))' }
+    ) },
+    @{ Id = "S34"; Title = "Identifiers cannot contain digits"; Edits = @(
+        @{ File = "$core/Parsing/Lexer.cs"; Old = 'while (!IsAtEnd && (char.IsLetterOrDigit(Current) || Current == ''_''))'; New = 'while (!IsAtEnd && (char.IsLetter(Current) || Current == ''_''))' }
+    ) },
+    @{ Id = "S35"; Title = "A bare NULL is rejected as a WHERE condition"; Edits = @(
+        @{ File = "$core/Binding/Binder.cs"; Old = 'if (bound.ResultType is not null && bound.ResultType != DataType.Boolean)'; New = 'if (bound.ResultType != DataType.Boolean)' }
+    ) },
+    @{ Id = "S36"; Title = "A failed eviction write makes the victim page unevictable"; Edits = @(
+        @{ File = "$core/Storage/BufferPoolManager.cs"; Old = '_replacer.Unpin(victimPageId);'; New = '/* victim forgotten */' }
+    ) },
+    @{ Id = "S37"; Title = "CONTROL: failed DROP TABLE does not restore the table"; Edits = @(
+        @{ File = "$core/Storage/CatalogManager.cs"; Old = '_tables[existing.Name] = existing;'; New = '/* not restored */' }
+    ) },
+    @{ Id = "S38"; Title = "CONTROL: unqualified column lookup after JOIN matches any suffix"; Edits = @(
+        @{ File = "$core/Common/Schema.cs"; Old = 'string suffix = "." + columnName;'; New = 'string suffix = columnName;' }
     ) }
 )
+
+if ($Extra) {
+    $loaded = @(Get-Content -Raw -Encoding UTF8 $Extra | ConvertFrom-Json)
+    if ($ExtraOnly) { $sabotages = $loaded } else { $sabotages += $loaded }
+}
 
 $results = @()
 try {
