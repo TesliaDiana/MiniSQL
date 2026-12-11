@@ -45,6 +45,25 @@ public class FormatLayoutTests
     }
 
     [Fact]
+    public void TupleSerializer_String_ShouldHaveLittleEndianLengthPrefixCountedInUtf8Bytes()
+    {
+        var schema = new Schema([new ColumnDef("s", DataType.String, IsNullable: false)]);
+
+        byte[] ascii = new byte[1 + 2 + 3];
+        TupleSerializer.Serialize(new Tuple(new DataValue[] { "abc" }), schema, ascii);
+        ascii.Should().Equal(new byte[] { 0x00, 0x03, 0x00, (byte)'a', (byte)'b', (byte)'c' });
+
+        byte[] cyrillic = new byte[1 + 2 + 2]; // «Ж» це 1 символ, але 2 байти UTF-8
+        TupleSerializer.Serialize(new Tuple(new DataValue[] { "Ж" }), schema, cyrillic);
+        cyrillic.Should().Equal(new byte[] { 0x00, 0x02, 0x00, 0xD0, 0x96 });
+
+        byte[] longer = new byte[1 + 2 + 300];
+        TupleSerializer.Serialize(new Tuple(new DataValue[] { new string('x', 300) }), schema, longer);
+        longer[1].Should().Be(0x2C); // 300 = 0x012C
+        longer[2].Should().Be(0x01);
+    }
+
+    [Fact]
     public void SlottedPage_Header_ShouldFollowTheDocumentedLittleEndianLayout()
     {
         byte[] raw = new byte[EngineConstants.PageSize];

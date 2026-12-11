@@ -187,6 +187,20 @@ public sealed class LexerTests
         tokens[1].Column.Should().Be(1);
     }
 
+    [Fact]
+    public void Tokenize_IdentifiersWithUnderscoresAndDigits_ShouldBeSingleIdentifiers()
+    {
+        var tokens = new Lexer("_x _1 col2 t22 a1_b2").Tokenize();
+
+        tokens.Select(t => (t.Type, t.Lexeme)).Should().Equal(
+            (TokenType.Identifier, "_x"),
+            (TokenType.Identifier, "_1"),
+            (TokenType.Identifier, "col2"),
+            (TokenType.Identifier, "t22"),
+            (TokenType.Identifier, "a1_b2"),
+            (TokenType.EndOfFile, ""));
+    }
+
     [Theory]
     [InlineData("SELECT 1e2 FROM t")]
     [InlineData("SELECT 1x FROM t")]

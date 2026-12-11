@@ -132,6 +132,27 @@ public sealed class WriteExecutorTests : IDisposable
         Select("SELECT a FROM lz WHERE 10 / a > 0 LIMIT 1").Should().Equal(T(5));
     }
 
+    [Fact]
+    public void Identifiers_WithUnderscoreAndDigits_ShouldWorkInDdlAndQueries()
+    {
+        Exec("CREATE TABLE t_1 (_id INT NOT NULL, col2 INT)");
+        Exec("INSERT INTO t_1 VALUES (1, 2)");
+
+        Select("SELECT _id, col2 FROM t_1").Should().Equal(T(1, 2));
+    }
+
+    [Fact]
+    public void Where_WithBareNull_ShouldMatchNoRowsInSelectUpdateAndDelete()
+    {
+        Exec("CREATE TABLE w (a INT)");
+        Exec("INSERT INTO w VALUES (1), (2)");
+
+        Select("SELECT a FROM w WHERE NULL").Should().BeEmpty();
+        Exec("UPDATE w SET a = 9 WHERE NULL").Should().Be(0);
+        Exec("DELETE FROM w WHERE NULL").Should().Be(0);
+        Select("SELECT a FROM w ORDER BY a").Should().Equal(T(1), T(2));
+    }
+
     // ---------- INSERT ----------
 
     [Fact]

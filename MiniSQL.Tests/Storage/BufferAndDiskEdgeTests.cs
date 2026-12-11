@@ -185,6 +185,40 @@ public sealed class BufferAndDiskEdgeTests : IDisposable
         flushAll.Should().Throw<ObjectDisposedException>();
     }
 
+    [Fact]
+    public void BufferPool_PageUnpinnedFewerTimesThanPinned_ShouldStayPinnedAndNotBeEvicted()
+    {
+        using var pool = new BufferPoolManager(new InMemoryDiskManager(), poolSize: 1);
+        var frame = pool.NewPage();                    // пін 1
+        pool.FetchPage(frame.PageId);                  // пін 2
+        pool.UnpinPage(frame.PageId, isDirty: false);  // пін 1
+
+        Action act = () => pool.NewPage();
+
+        act.Should().Throw<StorageException>().WithMessage("*pinned*");
+        frame.PinCount.Should().Be(1);
+        pool.UnpinPage(frame.PageId, isDirty: false);
+    }
+
+    [Fact]
+    public void BufferPool_WhenEvictionWriteFails_VictimShouldStayEvictableAfterTheDiskRecovers()
+    {
+        var disk = new SpyDisk();
+        using var pool = new BufferPoolManager(disk, poolSize: 1);
+        var first = pool.NewPage();
+        first.Data[0] = 7;
+        pool.UnpinPage(first.PageId, isDirty: true);
+        disk.FailWritesAfter = disk.WriteCalls; // наступний запис сторінки впаде
+
+        Action fail = () => pool.NewPage();
+
+        fail.Should().Throw<StorageException>().WithMessage("*injected write failure*");
+        disk.FailWritesAfter = null;
+        var second = pool.NewPage(); // витіснення тієї самої сторінки тепер має вдатися
+        second.PageId.Should().Be(1);
+        pool.UnpinPage(second.PageId, isDirty: false);
+    }
+
     // ---------- DiskStorageManager ----------
 
     [Theory]
