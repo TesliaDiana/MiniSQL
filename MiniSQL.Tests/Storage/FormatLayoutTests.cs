@@ -3,6 +3,7 @@ using FluentAssertions;
 using MiniSQL.Core;
 using MiniSQL.Core.Common;
 using MiniSQL.Core.Storage;
+using MiniSQL.Tests.Fuzzing;
 using Xunit;
 
 namespace MiniSQL.Tests.Storage;
@@ -58,5 +59,23 @@ public class FormatLayoutTests
         BinaryPrimitives.ReadUInt16LittleEndian(raw.AsSpan(12)).Should().Be(1);            // PageType
         BinaryPrimitives.ReadUInt16LittleEndian(raw.AsSpan(16)).Should().Be((ushort)(EngineConstants.PageSize - 3)); // слот 0: Offset
         BinaryPrimitives.ReadUInt16LittleEndian(raw.AsSpan(18)).Should().Be(3);            // слот 0: Length
+    }
+
+    [Fact]
+    public void CatalogPage_LengthPrefixesAndColumnCount_ShouldBeLittleEndian()
+    {
+        var disk = new InMemoryDiskManager();
+        using (var pool = new BufferPoolManager(disk, poolSize: 4))
+        {
+            var catalog = CatalogManager.CreateNew(pool);
+            catalog.CreateTable("t", new Schema([new ColumnDef("c", DataType.Int32, IsNullable: false)]));
+            pool.FlushAllPages();
+        }
+
+        byte[] page = disk.Snapshot(CatalogManager.CatalogPageId);
+
+        page[16].Should().Be(1); page[17].Should().Be(0); // довжина назви таблиці "t"
+        page[23].Should().Be(1); page[24].Should().Be(0); // кількість колонок
+        page[25].Should().Be(1); page[26].Should().Be(0); // довжина назви колонки "c"
     }
 }
