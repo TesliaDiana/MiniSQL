@@ -462,4 +462,30 @@ public class StorageMutationTests
 
         (pool.CacheHits + pool.CacheMisses).Should().BeLessThanOrEqualTo(3);
     }
+
+    [Fact]
+    public void Catalog_AfterReopen_FirstInsertShouldRememberItsPageForLaterInserts()
+    {
+        var disk = new InMemoryDiskManager();
+        using (var pool = new BufferPoolManager(disk, poolSize: 8))
+        {
+            var catalog = CatalogManager.CreateNew(pool);
+            catalog.CreateTable("t", StringSchema);
+
+            // 19 рядків по ~1500 байт: 9 повних сторінок і десята з одним рядком (на ній лишається місце)
+            for (int i = 0; i < 19; i++)
+            {
+                catalog.OpenTableHeap("t").InsertTuple(Text(new string('x', 1500)));
+            }
+        }
+
+        using var reopened = new BufferPoolManager(disk, poolSize: 8);
+        var loaded = CatalogManager.LoadExisting(reopened);
+        loaded.OpenTableHeap("t").InsertTuple(Text(new string('x', 1500))); // проходить ланцюжок з початку
+        reopened.ResetStatistics();
+
+        loaded.OpenTableHeap("t").InsertTuple(Text(new string('x', 1500)));
+
+        (reopened.CacheHits + reopened.CacheMisses).Should().BeLessThanOrEqualTo(3);
+    }
 }

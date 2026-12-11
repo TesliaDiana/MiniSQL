@@ -150,6 +150,26 @@ public sealed class DatabaseEngineTests : IDisposable
         }
     }
 
+    [Fact]
+    public void Reopen_OfDatabaseWithoutTables_ShouldKeepWorking()
+    {
+        using (var db = OpenDb())
+        {
+            db.GetTables().Should().BeEmpty();
+        }
+
+        using (var db = OpenDb())
+        {
+            db.GetTables().Should().BeEmpty();
+            db.Query("CREATE TABLE t (id INT NOT NULL)");
+        }
+
+        using (var db = OpenDb())
+        {
+            db.GetTables().Select(t => t.Name).Should().Equal("t");
+        }
+    }
+
     // ---------- Скрипти ----------
 
     [Fact]

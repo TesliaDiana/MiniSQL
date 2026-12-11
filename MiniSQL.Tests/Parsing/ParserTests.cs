@@ -263,6 +263,21 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void Parse_UnaryMinusBindsTighterThanBinaryOperators()
+    {
+        var stmt = Parser.Parse("SELECT -a + b * -c FROM t").Should().BeOfType<SelectStatement>().Subject;
+        var expression = stmt.Columns[0].Should().BeOfType<ExpressionSelectItem>().Subject.Expression;
+
+        expression.Should().Be(new BinaryExpression(
+            new UnaryExpression(UnaryOperator.Negate, new ColumnReferenceExpression(null, "a")),
+            BinaryOperator.Add,
+            new BinaryExpression(
+                new ColumnReferenceExpression(null, "b"),
+                BinaryOperator.Multiply,
+                new UnaryExpression(UnaryOperator.Negate, new ColumnReferenceExpression(null, "c")))));
+    }
+
+    [Fact]
     public void Parse_ExcessiveNotChain_ShouldThrowSqlSyntaxException()
     {
         string sql = "SELECT * FROM t WHERE " + string.Concat(Enumerable.Repeat("NOT ", 5000)) + "TRUE";
