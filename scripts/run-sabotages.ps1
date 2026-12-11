@@ -48,6 +48,70 @@ $sabotages = @(
     @{ Id = "S11"; Title = "CONTROL: moving UPDATE deletes the old row before inserting the copy"; Edits = @(
         @{ File = "$core/Storage/TableHeap.cs"; Old = 'DeleteTuple(rid);'; New = '/* moved above */' },
         @{ File = "$core/Storage/TableHeap.cs"; Old = 'var newRid = InsertSerializedTuple(serialized);'; New = 'DeleteTuple(rid); var newRid = InsertSerializedTuple(serialized);' }
+    ) },
+    @{ Id = "S12"; Title = "LRU evicts the MOST recently used page"; Edits = @(
+        @{ File = "$core/Storage/LruReplacer.cs"; Old = 'var victimNode = _lruList.First;'; New = 'var victimNode = _lruList.Last;' },
+        @{ File = "$core/Storage/LruReplacer.cs"; Old = '_lruList.RemoveFirst();'; New = '_lruList.RemoveLast();' }
+    ) },
+    @{ Id = "S13"; Title = "A page with one pin left becomes evictable"; Edits = @(
+        @{ File = "$core/Storage/BufferPoolManager.cs"; Old = 'if (frame.PinCount == 0)'; New = 'if (frame.PinCount <= 1)' }
+    ) },
+    @{ Id = "S14"; Title = "Buffer pool holds one frame more than its size"; Edits = @(
+        @{ File = "$core/Storage/BufferPoolManager.cs"; Old = 'if (_pageTable.Count < _poolSize)'; New = 'if (_pageTable.Count <= _poolSize)' }
+    ) },
+    @{ Id = "S15"; Title = "Compaction leaves the freed space unzeroed"; Edits = @(
+        @{ File = "$core/Storage/SlottedPage.cs"; Old = '_data.Slice(dirEnd, writeCursor - dirEnd).Clear();'; New = '/* not cleared */' }
+    ) },
+    @{ Id = "S16"; Title = "Growing update forgets that the old row frees its own space"; Edits = @(
+        @{ File = "$core/Storage/SlottedPage.cs"; Old = 'int otherLiveBytes = CalculateLiveDataBytes() - oldLength;'; New = 'int otherLiveBytes = CalculateLiveDataBytes();' }
+    ) },
+    @{ Id = "S17"; Title = "Insert thinks one byte less is free after compaction"; Edits = @(
+        @{ File = "$core/Storage/SlottedPage.cs"; Old = 'int totalFreeAfterCompact = EngineConstants.PageSize - DirectoryEnd - CalculateLiveDataBytes();'; New = 'int totalFreeAfterCompact = EngineConstants.PageSize - DirectoryEnd - CalculateLiveDataBytes() - 1;' }
+    ) },
+    @{ Id = "S18"; Title = "New page is not linked to the previous tail"; Edits = @(
+        @{ File = "$core/Storage/TableHeap.cs"; Old = 'tailPage.NextPageId = newPageId;'; New = '/* not linked */' }
+    ) },
+    @{ Id = "S19"; Title = "Tail hint is not updated when a new page is allocated"; Edits = @(
+        @{ File = "$core/Storage/TableHeap.cs"; Old = '_hint.PageId = newPageId;'; New = '/* hint not updated */' }
+    ) },
+    @{ Id = "S20"; Title = "ORDER BY 0 is accepted as a position"; Edits = @(
+        @{ File = "$core/Binding/Binder.cs"; Old = 'if (position < 1 || position > boundColumns.Count)'; New = 'if (position < 0 || position > boundColumns.Count)' }
+    ) },
+    @{ Id = "S21"; Title = "Qualified star over a join uses wrong column offsets"; Edits = @(
+        @{ File = "$core/Binding/Binder.cs"; Old = 'columnOffset += scopeTable.Schema.Count;'; New = '/* offset not advanced */' }
+    ) },
+    @{ Id = "S22"; Title = "Binary operators become right-associative"; Edits = @(
+        @{ File = "$core/Parsing/Parser.cs"; Old = 'var right = ParseBindingPower(bp + 1);'; New = 'var right = ParseBindingPower(bp);' }
+    ) },
+    @{ Id = "S23"; Title = "NOT binds tighter than comparisons"; Edits = @(
+        @{ File = "$core/Parsing/Parser.cs"; Old = 'private const int BpNot = 5;'; New = 'private const int BpNot = 8;' }
+    ) },
+    @{ Id = "S24"; Title = "OR binds tighter than AND"; Edits = @(
+        @{ File = "$core/Parsing/Parser.cs"; Old = 'private const int BpOr = 1;'; New = 'private const int BpOr = 4;' }
+    ) },
+    @{ Id = "S25"; Title = "A NULL predicate passes WHERE"; Edits = @(
+        @{ File = "$core/Execution/ExpressionEvaluator.cs"; Old = 'return !result.IsNull && result.AsBoolean;'; New = 'return result.IsNull || result.AsBoolean;' }
+    ) },
+    @{ Id = "S26"; Title = "AND no longer short-circuits on FALSE"; Edits = @(
+        @{ File = "$core/Execution/ExpressionEvaluator.cs"; Old = 'if (!left.IsNull && !left.AsBoolean)'; New = 'if (false)' }
+    ) },
+    @{ Id = "S27"; Title = "ORDER BY ... DESC is ignored"; Edits = @(
+        @{ File = "$core/Execution/SortOperator.cs"; Old = 'return _orderBy[i].IsDescending ? -cmp : cmp;'; New = 'return cmp;' }
+    ) },
+    @{ Id = "S28"; Title = "Identifiers cannot start with an underscore"; Edits = @(
+        @{ File = "$core/Parsing/Lexer.cs"; Old = 'if (char.IsLetter(ch) || ch == ''_'')'; New = 'if (char.IsLetter(ch))' }
+    ) },
+    @{ Id = "S29"; Title = "TableFormatter may cut an emoji in half"; Edits = @(
+        @{ File = "MiniSQL.CLI/TableFormatter.cs"; Old = 'if (cut > 0 && char.IsHighSurrogate(text[cut - 1]))'; New = 'if (false)' }
+    ) },
+    @{ Id = "S30"; Title = "Numbers are no longer right-aligned"; Edits = @(
+        @{ File = "MiniSQL.CLI/TableFormatter.cs"; Old = 'rightAligned[i] = schema[i].Type is DataType.Int32 or DataType.Double;'; New = 'rightAligned[i] = false;' }
+    ) },
+    @{ Id = "S31"; Title = "INT is no longer widened to DOUBLE on INSERT"; Edits = @(
+        @{ File = "$core/Binding/Binder.cs"; Old = 'if (expr.ResultType == DataType.Int32 && column.Type == DataType.Double)'; New = 'if (expr.ResultType == DataType.Int32 && column.Type == DataType.Boolean)' }
+    ) },
+    @{ Id = "S32"; Title = "UPDATE assignments see already-updated values (a = b, b = a)"; Edits = @(
+        @{ File = "$core/Execution/UpdateExecutor.cs"; Old = 'values[assignment.ColumnIndex] = ExpressionEvaluator.Evaluate(assignment.Value, tuple.Values);'; New = 'values[assignment.ColumnIndex] = ExpressionEvaluator.Evaluate(assignment.Value, values);' }
     ) }
 )
 
