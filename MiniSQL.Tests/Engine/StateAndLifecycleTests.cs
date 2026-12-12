@@ -63,7 +63,6 @@ public sealed class StateAndLifecycleTests
         db.Query("SELECT id FROM u").Rows.Should().Equal(T(1));
     }
 
-    // Обіцянка design doc 2.5: UPDATE спершу вставляє нову копію, лише потім видаляє стару
     [Fact]
     public void Update_WhenRowMustMoveAndPageAllocationFails_ShouldKeepTheOldRow()
     {
@@ -81,5 +80,43 @@ public sealed class StateAndLifecycleTests
         disk.FailAllocate = false;
         db.Query("SELECT id FROM h ORDER BY id").Rows.Select(r => r[0].AsInt32)
             .Should().Equal(Enumerable.Range(1, 12));
+    }
+
+    [Fact]
+    public void DeleteThenInsert_ShouldReuseFreedSpaceOnlyAfterReopen()
+    {
+        static uint PagesAfterWorkload(bool reopenBeforeInsert)
+        {
+            var disk = new InMemoryDiskManager();
+            var db = DatabaseEngine.Open(disk, poolSize: 64);
+            try
+            {
+                db.Query("CREATE TABLE t (id INT NOT NULL, s TEXT, par INT)");
+                string pad = new('x', 100);
+                db.Query("INSERT INTO t VALUES " + string.Join(", ",
+                    Enumerable.Range(0, 2000).Select(i => $"({i}, '{pad}', {i % 2})")));
+                db.Query("DELETE FROM t WHERE par = 0");
+
+                if (reopenBeforeInsert)
+                {
+                    db.Dispose();
+                    db = DatabaseEngine.Open(disk, poolSize: 64);
+                }
+
+                db.Query("INSERT INTO t VALUES " + string.Join(", ",
+                    Enumerable.Range(2000, 1000).Select(i => $"({i}, '{pad}', 1)")));
+                db.Flush();
+                return disk.PageCount;
+            }
+            finally
+            {
+                db.Dispose();
+            }
+        }
+
+        uint sameSession = PagesAfterWorkload(reopenBeforeInsert: false);
+        uint afterReopen = PagesAfterWorkload(reopenBeforeInsert: true);
+
+        afterReopen.Should().BeLessThan(sameSession);
     }
 }
