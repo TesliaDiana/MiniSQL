@@ -225,8 +225,8 @@ $sabotages = @(
     @{ Id = "S73"; Title = "OFFSET skip loop stops one row early"; Edits = @(
         @{ File = "$core/Execution/LimitOperator.cs"; Old = 'while (_skipped < _offset)'; New = 'while (_skipped < _offset - 1)' }
     ) },
-    @{ Id = "S74"; Title = "AND returns TRUE when one operand is NULL (NULL check dropped from three-valued logic)"; Edits = @(
-        @{ File = "$core/Execution/ExpressionEvaluator.cs"; Old = 'if (left.IsNull || right.IsNull)'; New = 'if (left.IsNull && right.IsNull)' }
+    @{ Id = "S74"; Title = "AND treats a NULL right operand as FALSE (TRUE AND NULL gives FALSE)"; Edits = @(
+        @{ File = "$core/Execution/ExpressionEvaluator.cs"; Old = 'if (!right.IsNull && !right.AsBoolean)'; New = 'if (right.IsNull || !right.AsBoolean)' }
     ) },
     @{ Id = "S75"; Title = "IS NULL / IS NOT NULL negation swapped"; Edits = @(
         @{ File = "$core/Execution/ExpressionEvaluator.cs"; Old = 'return DataValue.FromBoolean(expr.IsNegated ? !value.IsNull : value.IsNull);'; New = 'return DataValue.FromBoolean(expr.IsNegated ? value.IsNull : !value.IsNull);' }
@@ -239,6 +239,9 @@ $sabotages = @(
     ) },
     @{ Id = "S78"; Title = "DESC sort direction not applied: comparison result is no longer negated"; Edits = @(
         @{ File = "$core/Execution/SortOperator.cs"; Old = 'return _orderBy[i].IsDescending ? -cmp : cmp;'; New = 'return _orderBy[i].IsDescending ? cmp : -cmp;' }
+    ) },
+    @{ Id = "S79"; Title = "OR treats a NULL left operand as TRUE (NULL OR FALSE gives TRUE)"; Edits = @(
+        @{ File = "$core/Execution/ExpressionEvaluator.cs"; Old = 'if (!left.IsNull && left.AsBoolean)'; New = 'if (left.IsNull || left.AsBoolean)' }
     ) }
 )
 
