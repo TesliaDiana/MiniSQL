@@ -34,7 +34,7 @@ internal static class DifferentialSql
         var script = new List<Stmt>
         {
             new(InsertT(rng, ids, rng.Next(8, 26))),
-            new(InsertU(rng, ids, rng.Next(4, 13)))
+            new(InsertU(rng, ids, rng.Next(10, 20)))
         };
 
         for (int i = 0; i < operations; i++)

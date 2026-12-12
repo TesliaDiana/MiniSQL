@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using MiniSQL.Core.Engine;
 using MiniSQL.Core.Exceptions;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace MiniSQL.Tests.Differential;
 
@@ -218,5 +219,35 @@ public class DifferentialTests
                 File.Delete(path);
             }
         }
+    }
+
+    private readonly ITestOutputHelper _output;
+
+    public DifferentialTests(ITestOutputHelper output) => _output = output;
+
+    [Fact]
+    [Trait("Category", "Slow")]
+    public void Scenarios_ShouldGrowTheDatabaseToManyPages()
+    {
+        const int seeds = 60;
+        const int minPages = 6; // Page 0 + щонайменше 5 сторінок даних
+        var pages = new List<int>();
+
+        for (int seed = 1; seed <= seeds; seed++)
+        {
+            using var harness = new DifferentialHarness();
+
+            foreach (var stmt in DifferentialSql.GenerateScenario(new Random(seed)))
+            {
+                harness.Execute(stmt); // розбіжності перевіряє головний тест, тут важить лише розмір файлу
+            }
+
+            pages.Add(harness.MiniSqlPageCount);
+        }
+
+        _output.WriteLine("Pages per scenario: " + string.Join(", ", pages.OrderBy(p => p)));
+
+        pages.Count(p => p >= minPages).Should().BeGreaterThan(
+            seeds / 2, "most scenarios must spread over several pages so that the buffer pool of 4 pages is under pressure");
     }
 }

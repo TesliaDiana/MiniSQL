@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using Microsoft.Data.Sqlite;
+using MiniSQL.Core;
 using MiniSQL.Core.Common;
 using MiniSQL.Core.Engine;
 using MiniSQL.Core.Exceptions;
@@ -41,6 +42,16 @@ internal sealed class Outcome
 /// </summary>
 internal sealed class DifferentialHarness : IDisposable
 {
+    /// <summary>Розмір файлу MiniSQL у сторінках (після Flush).</summary>
+    public int MiniSqlPageCount
+    {
+        get
+        {
+            _mini.Flush();
+            return (int)(new FileInfo(_dbPath).Length / EngineConstants.PageSize);
+        }
+    }
+
     public static readonly string[] MiniSqlDdl =
     [
         "CREATE TABLE t (id INT NOT NULL, a INT, b INT, price DOUBLE, flag BOOL, name TEXT)",
