@@ -51,6 +51,38 @@ public sealed class OperatorTests : IDisposable
     private static BoundExpression UsersOrdersCondition() =>
         Bin(Col(0, DataType.Int32), BinaryOperator.Equal, Col(3, DataType.Int32), DataType.Boolean);
 
+    [Fact]
+    public void Filter_Reset_ShouldReplayTheFilteredRowsFromTheStart()
+    {
+        var filter = new FilterOperator(Rows(T(1), T(2), T(3)),
+            Bin(Col(0, DataType.Int32), BinaryOperator.Greater, Lit(1), DataType.Boolean));
+
+        filter.Open();
+        var first = Drain(filter);
+        filter.Reset();
+        var second = Drain(filter);
+        filter.Close();
+
+        first.Select(r => r[0].AsInt32).Should().Equal(2, 3);
+        second.Should().Equal(first);
+    }
+
+    [Fact]
+    public void Projection_Reset_ShouldReplayProjectedRowsFromTheStart()
+    {
+        var projection = new ProjectionOperator(Rows(T(1), T(2)),
+            [Bin(Col(0, DataType.Int32), BinaryOperator.Add, Lit(10), DataType.Int32)]);
+
+        projection.Open();
+        var first = Drain(projection);
+        projection.Reset();
+        var second = Drain(projection);
+        projection.Close();
+
+        first.Should().Equal(T(11), T(12));
+        second.Should().Equal(first);
+    }
+
     // ---------- FilterOperator ----------
 
     [Fact]

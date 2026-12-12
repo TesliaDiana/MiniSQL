@@ -83,6 +83,7 @@ public sealed class DatabaseEngineTests : IDisposable
         select.IsQuery.Should().BeTrue();
         select.Rows.Should().Equal(T(12), T(13));
         select.Message.Should().Contain("2 row(s)");
+        select.RowsAffected.Should().Be(0);
     }
 
     [Fact]

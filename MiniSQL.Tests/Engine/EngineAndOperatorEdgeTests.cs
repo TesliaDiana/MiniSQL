@@ -106,6 +106,18 @@ public sealed class EngineAndOperatorEdgeTests : IDisposable
     }
 
     [Fact]
+    public void QueryResult_ForQuery_ShouldReportZeroRowsAffectedEvenWhenRowsAreReturned()
+    {
+        var schema = new Schema([new ColumnDef("id", DataType.Int32)]);
+        var rows = new[] { new Tuple(new DataValue[] { 1 }), new Tuple(new DataValue[] { 2 }) };
+
+        var result = QueryResult.ForQuery(schema, rows);
+
+        result.RowsAffected.Should().Be(0);
+        result.Message.Should().Be("2 row(s) returned.");
+    }
+
+    [Fact]
     public void ReadAll_ShouldCloseOperatorEvenWhenNextThrows_AndRejectNull()
     {
         var op = new ThrowingOperator();
