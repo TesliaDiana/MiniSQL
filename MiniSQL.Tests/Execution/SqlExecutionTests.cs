@@ -9,7 +9,7 @@ using Xunit;
 
 namespace MiniSQL.Tests.Execution;
 
-public sealed class WriteExecutorTests : IDisposable
+public sealed class SqlExecutionTests : IDisposable
 {
     private readonly string _dbPath = Path.Combine(
         Path.GetTempPath(), $"minisql_write_{Guid.NewGuid():N}.db");
@@ -25,7 +25,7 @@ public sealed class WriteExecutorTests : IDisposable
     private readonly UpdateExecutor _update;
     private readonly DeleteExecutor _delete;
 
-    public WriteExecutorTests()
+    public SqlExecutionTests()
     {
         _disk = new DiskStorageManager(_dbPath);
         _pool = new BufferPoolManager(_disk, poolSize: 8);
