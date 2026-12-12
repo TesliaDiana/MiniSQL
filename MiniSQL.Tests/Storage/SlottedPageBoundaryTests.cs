@@ -5,9 +5,9 @@ using MiniSQL.Core.Exceptions;
 using MiniSQL.Core.Storage;
 using Xunit;
 
-namespace MiniSQL.Tests.Mutation;
+namespace MiniSQL.Tests.Storage;
 
-public class SlottedPageMutationTests
+public class SlottedPageBoundaryTests
 {
     private const int PageSize = EngineConstants.PageSize;
 

@@ -6,9 +6,9 @@ using MiniSQL.Core.Storage;
 using MiniSQL.Tests.Fuzzing;
 using Xunit;
 
-namespace MiniSQL.Tests.Mutation;
+namespace MiniSQL.Tests.Storage;
 
-public class StorageMutationTests
+public class StorageLifecycleTests
 {
     private static readonly Schema OneColumn = new([new ColumnDef("c", DataType.Int32, IsNullable: false)]);
     private static readonly Schema StringSchema = new([new ColumnDef("s", DataType.String, IsNullable: false)]);

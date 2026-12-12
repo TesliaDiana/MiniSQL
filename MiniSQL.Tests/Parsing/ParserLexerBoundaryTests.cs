@@ -4,9 +4,9 @@ using MiniSQL.Core.Parsing;
 using MiniSQL.Core.Parsing.Ast;
 using Xunit;
 
-namespace MiniSQL.Tests.Mutation;
+namespace MiniSQL.Tests.Parsing;
 
-public class ParserLexerMutationTests
+public class ParserLexerBoundaryTests
 {
     [Fact]
     public void Lexer_SlashStarSlash_ShouldBeAnUnterminatedBlockComment()

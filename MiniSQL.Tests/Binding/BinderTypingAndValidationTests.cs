@@ -8,7 +8,7 @@ using MiniSQL.Tests.Fuzzing;
 using MiniSQL.Tests.Binding;
 using Xunit;
 
-namespace MiniSQL.Tests.Mutation;
+namespace MiniSQL.Tests.Binding;
 
 public sealed class BinderTypingAndValidationTests
 {

@@ -7,9 +7,9 @@ using MiniSQL.Core.Parsing.Ast;
 using MiniSQL.Tests.Execution;
 using Xunit;
 
-namespace MiniSQL.Tests.Mutation;
+namespace MiniSQL.Tests.Execution;
 
-public class OperatorAndValueMutationTests
+public class OperatorAndValueEdgeTests
 {
     private static Tuple T(params DataValue[] values) => new(values);
 

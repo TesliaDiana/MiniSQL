@@ -8,7 +8,7 @@ using MiniSQL.Tests.Execution;
 using MiniSQL.Tests.Fuzzing;
 using Xunit;
 
-namespace MiniSQL.Tests.Mutation;
+namespace MiniSQL.Tests.Common;
 
 public sealed class NullGuardTests : IDisposable
 {
