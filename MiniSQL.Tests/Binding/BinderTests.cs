@@ -2,44 +2,26 @@ using MiniSQL.Core.Binding;
 using MiniSQL.Core.Common;
 using MiniSQL.Core.Exceptions;
 using MiniSQL.Core.Parsing.Ast;
-using MiniSQL.Core.Storage;
 using Xunit;
 
 namespace MiniSQL.Tests.Binding;
 
-public sealed class BinderTests : IDisposable
+public sealed class BinderTests
 {
-    private readonly string _dbPath;
-    private readonly DiskStorageManager _diskManager;
-    private readonly BufferPoolManager _bufferPool;
-    private readonly CatalogManager _catalog;
+    private readonly FakeCatalog _catalog = new();
     private readonly Binder _binder;
 
     public BinderTests()
     {
-        _dbPath = Path.Combine(Path.GetTempPath(), $"minisql_binder_{Guid.NewGuid():N}.db");
-        _diskManager = new DiskStorageManager(_dbPath);
-        _bufferPool = new BufferPoolManager(_diskManager, 16);
-        _catalog = CatalogManager.CreateNew(_bufferPool);
         _binder = new Binder(_catalog);
 
-        _catalog.CreateTable("users", new Schema(
+        _catalog.Add("users", new Schema(
         [
             new ColumnDef("id", DataType.Int32, IsNullable: false),
             new ColumnDef("name", DataType.String, IsNullable: false),
             new ColumnDef("balance", DataType.Double, IsNullable: true),
             new ColumnDef("is_active", DataType.Boolean, IsNullable: false)
         ]));
-    }
-
-    public void Dispose()
-    {
-        _bufferPool.FlushAllPages();
-        _diskManager.Dispose();
-        if (File.Exists(_dbPath))
-        {
-            File.Delete(_dbPath);
-        }
     }
 
     private void AssertBindFails(StatementNode statement, string messageFragment)
@@ -300,7 +282,7 @@ public sealed class BinderTests : IDisposable
 
     private void CreateOrdersTable()
     {
-        _catalog.CreateTable("orders", new Schema(
+        _catalog.Add("orders", new Schema(
         [
             new ColumnDef("id", DataType.Int32, IsNullable: false),
             new ColumnDef("user_id", DataType.Int32, IsNullable: false),
