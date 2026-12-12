@@ -180,6 +180,7 @@ MINISQL_DIFF_SEEDS=2000 dotnet test --filter "FullyQualifiedName~Differential"  
 | Покриття рядків (`MiniSQL.Core`) | > 90 % | **99,2 %** (3389 із 3416) |
 | Покриття гілок | > 90 % | **97,3 %** (1326 із 1362) |
 | Mutation Score | ≥ 85 % | **97,81 %** (1499 вбито, 62 таймаутів, 32 вижив, 3 без покриття, із 1596 оцінених мутантів) |
+| Саботажі | PowerShell-скрипт | `scripts/run-sabotages.ps1`: понад 70 ручних ін'єкцій малих помилок (бінарний формат, буферний пул, парсер, біндер, виконавець), кожна має бути виявлена хоч одним тестом: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-sabotages.ps1` |
 | Cache Hit Ratio LRU на гарячих даних | > 85 % | **89,2 % – 99,0 %** (перевіряється тестом `BufferPoolHitRatioTests`) |
 
 Mutation Score вище виміряно конфігурацією `stryker-config.json` (без рядкових мутантів і без повільних тестів). Конфігурація `stryker-config.full.json` (рівень Complete, рядкові мутанти й повільні тести включено) дає **97,14 %** (1679 вбито, 188 таймаутів, 29 вижило, 26 без покриття, із 1922 оцінених). Обидва запуски: Stryker.NET 4.8.1.
