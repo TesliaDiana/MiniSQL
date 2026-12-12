@@ -24,7 +24,7 @@ public class DifferentialTests
     [Trait("Category", "Slow")]
     public void RandomScenarios_ShouldProduceSameResultsAsSqlite()
     {
-        for (int seed = 1; seed <= ScenarioCount; seed++)
+        for (int seed = FirstSeed; seed < FirstSeed + ScenarioCount; seed++)
         {
             var script = DifferentialSql.GenerateScenario(new Random(seed));
             string? problem = DifferentialRunner.RunScript(script, out int failedIndex);
@@ -41,6 +41,9 @@ public class DifferentialTests
             Assert.Fail(DifferentialRunner.BuildReport(seed, minimal, minimalProblem));
         }
     }
+
+    private static readonly int FirstSeed =
+        int.TryParse(Environment.GetEnvironmentVariable("MINISQL_DIFF_FIRST_SEED"), out int first) && first > 0 ? first : 1;
 
     // ---------- Перевірка самої обв'язки ----------
 

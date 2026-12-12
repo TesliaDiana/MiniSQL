@@ -62,7 +62,8 @@ public sealed class StateAndLifecycleTests
         db.Query("INSERT INTO u VALUES (1)");
         db.Query("SELECT id FROM u").Rows.Should().Equal(T(1));
     }
-
+    
+    // Обіцянка design doc 2.5: UPDATE спершу вставляє нову копію, лише потім видаляє стару
     [Fact]
     public void Update_WhenRowMustMoveAndPageAllocationFails_ShouldKeepTheOldRow()
     {
@@ -82,6 +83,7 @@ public sealed class StateAndLifecycleTests
             .Should().Equal(Enumerable.Range(1, 12));
     }
 
+    // Рішення design doc 2.5: місце після DELETE повторно використовується лише після перевідкриття файлу
     [Fact]
     public void DeleteThenInsert_ShouldReuseFreedSpaceOnlyAfterReopen()
     {

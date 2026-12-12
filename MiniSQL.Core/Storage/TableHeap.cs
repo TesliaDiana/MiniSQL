@@ -18,7 +18,7 @@ public sealed class TableHeap
     public uint FirstPageId { get; }
     public Schema Schema { get; }
 
-    public TableHeap(BufferPoolManager bufferPool, uint firstPageId, Schema schema, LastInsertPage? hint = null)
+    public TableHeap(BufferPoolManager bufferPool, uint firstPageId, Schema schema, LastInsertPage? lastInsert  = null)
     {
         ArgumentNullException.ThrowIfNull(bufferPool);
         ArgumentNullException.ThrowIfNull(schema);
@@ -31,7 +31,7 @@ public sealed class TableHeap
         _bufferPool = bufferPool;
         FirstPageId = firstPageId;
         Schema = schema;
-        _lastInsert = hint ?? new LastInsertPage();
+        _lastInsert = lastInsert  ?? new LastInsertPage();
     }
 
     /// <summary>

@@ -201,13 +201,13 @@ public sealed class CatalogManager : ITableCatalog
     public TableHeap OpenTableHeap(string tableName)
     {
         var metadata = GetTable(tableName);
-        if (!_lastInsertPages.TryGetValue(metadata.FirstPageId, out var hint))
+        if (!_lastInsertPages.TryGetValue(metadata.FirstPageId, out var lastInsert))
         {
-            hint = new LastInsertPage();
-            _lastInsertPages[metadata.FirstPageId] = hint;
+            lastInsert = new LastInsertPage();
+            _lastInsertPages[metadata.FirstPageId] = lastInsert;
         }
 
-        return new TableHeap(_bufferPool, metadata.FirstPageId, metadata.Schema, hint);
+        return new TableHeap(_bufferPool, metadata.FirstPageId, metadata.Schema, lastInsert);
     }
 
     private void PersistToDisk()

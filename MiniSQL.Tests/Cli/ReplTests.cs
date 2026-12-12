@@ -47,6 +47,29 @@ public sealed class ReplTests : IDisposable
     }
 
     [Fact]
+    public void Run_ReadmeQuickStartSession_ShouldProduceExactlyTheDocumentedOutput()
+    {
+        string input = string.Join("\n",
+            "CREATE TABLE users (id INT NOT NULL, name TEXT);",
+            "INSERT INTO users VALUES (1, 'Олена'), (2, 'Bob');",
+            "SELECT * FROM users ORDER BY name;",
+            ".schema",
+            ".exit") + "\n";
+
+        RunRepl(input).Should().Be(Lines(
+            "Table 'users' created.",
+            "2 row(s) inserted.",
+            "+----+-------+",
+            "| id | name  |",
+            "+----+-------+",
+            "|  2 | Bob   |",
+            "|  1 | Олена |",
+            "+----+-------+",
+            "(2 rows)",
+            "CREATE TABLE users (id INT NOT NULL, name TEXT);"));
+    }
+
+    [Fact]
     public void Run_OnSqlError_ShouldPrintErrorAndContinueWithNextStatement()
     {
         string output = RunRepl("SELEC * FROM t;\nCREATE TABLE ok (id INT);\n");
