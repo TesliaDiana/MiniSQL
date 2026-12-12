@@ -126,7 +126,8 @@ DELETE FROM t [WHERE condition]
 * Якщо процес завершено без `Flush` / `Dispose`, файл може бути нечитабельним або містити частину інструкції. Після `Flush` і `Dispose` він узгоджений. REPL викликає `Flush` після кожної інструкції, що змінила дані (також усередині вводу з кількох інструкцій, до виконання наступної).
 * Якщо UPDATE переносить рядок на іншу сторінку, спершу вставляється нова копія, і лише потім видаляється стара. Збій вводу-виводу під час вставки лишає старий рядок на місці; якщо вставка вдалася, а видалення ні, у таблиці лишаться обидві копії (журналу чи відкоту немає).
 * Файл нової БД скидається на диск одразу після створення каталогу, тож порожня щойно створена БД завжди відкривається.
-* Помилки файлової системи (`IOException`) проходять назовні без перетворення на `MiniSqlException`. Тому збій запису сторінки дає `MiniSqlException` або `IOException`, залежно від того, де він стався.* Типізовані помилки рушія: `ExecutionException` (дані й семантика: типи, `NOT NULL`, переповнення, одиночний сурогат, розмір рядка запису), `StorageException` (логіка пулу й формату, а також жорсткі ліміти формату: рядок понад 65 535 байтів, імена в каталозі, переповнення Page 0, 65 536 колонок), `CorruptedPageException` (пошкоджений вміст сторінок).
+* Помилки файлової системи (`IOException`) проходять назовні без перетворення на `MiniSqlException`. Тому збій запису сторінки дає `MiniSqlException` або `IOException`, залежно від того, де він стався.
+* Типізовані помилки рушія: `ExecutionException` (дані й семантика: типи, `NOT NULL`, переповнення, одиночний сурогат, розмір рядка запису), `StorageException` (логіка пулу й формату, а також жорсткі ліміти формату: рядок понад 65 535 байтів, імена в каталозі, переповнення Page 0, 65 536 колонок), `CorruptedPageException` (пошкоджений вміст сторінок).
 
 ### 2.6 Свідомо не реалізовано
 
@@ -212,12 +213,28 @@ DELETE FROM t [WHERE condition]
 ### 4.1 Schema та Tuple
 * **Schema** — інкапсулює метадані таблиці та зберігає список специфікацій колонок:
   ```csharp
-  public record ColumnDef(string Name, DataType Type, bool IsNullable = true)
+  public record ColumnDef
   {
-      // Ім'я обрізається (Trim); порожнє або з самих пробілів кидає ArgumentException
-      public string Name { get; init; } = !string.IsNullOrWhiteSpace(Name)
-          ? Name.Trim()
-          : throw new ArgumentException("Column name cannot be empty.", nameof(Name));
+      private readonly string _name = null!;
+
+      public ColumnDef(string Name, DataType Type, bool IsNullable = true)
+      {
+          this.Name = Name;
+          this.Type = Type;
+          this.IsNullable = IsNullable;
+      }
+
+      // Ім'я обрізається (Trim); порожнє або з самих пробілів кидає ArgumentException (також у виразі with)
+      public string Name
+      {
+          get => _name;
+          init => _name = !string.IsNullOrWhiteSpace(value)
+              ? value.Trim()
+              : throw new ArgumentException("Column name cannot be empty.", nameof(Name));
+      }
+
+      public DataType Type { get; init; }
+      public bool IsNullable { get; init; }
   }
   ```
 * **Tuple** — контейнер одного рядка таблиці. Зберігає масив обчислених значень `DataValue[]` та розраховує бітову маску порожніх значень (`NullBitmap`).
@@ -241,9 +258,9 @@ public interface IPhysicalOperator
 ```csharp
 public sealed class BufferFrame
 {
-    public uint PageId { get; set; } = EngineConstants.InvalidPageId;
-    public int PinCount { get; set; }
-    public bool IsDirty { get; set; }
+    public uint PageId { get; internal set; } = EngineConstants.InvalidPageId;
+    public int PinCount { get; internal set; }
+    public bool IsDirty { get; internal set; }
     public byte[] Data { get; } = new byte[EngineConstants.PageSize];
 
     internal void Reset(uint pageId)
