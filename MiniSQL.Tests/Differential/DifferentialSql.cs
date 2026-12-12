@@ -39,7 +39,14 @@ internal static class DifferentialSql
 
         for (int i = 0; i < operations; i++)
         {
-            script.Add(NextOperation(rng, ids));
+            var operation = NextOperation(rng, ids);
+            script.Add(operation);
+
+            // Після DROP/CREATE таблиця порожня: одразу наповнюємо її, щоб подальші запити мали що читати
+            if (operation.IsRecreateU)
+            {
+                script.Add(new Stmt(InsertU(rng, ids, rng.Next(2, 8))));
+            }
         }
 
         return script;
@@ -55,6 +62,7 @@ internal static class DifferentialSql
         if (pick < 17) return UpdateOp(rng);
         if (pick < 18) return DeleteOp(rng, ids);
         if (pick == 18) return new Stmt(Stmt.ReopenSql);
+        if (rng.Next(3) == 0) return new Stmt(Stmt.RecreateUSql);
         return SelectSingle(rng);
     }
 

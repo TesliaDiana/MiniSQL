@@ -64,6 +64,21 @@ public class DifferentialTests
     }
 
     [Fact]
+    public void Harness_DropAndRecreateTable_ShouldMatchSqlite()
+    {
+        var script = new List<Stmt>
+        {
+            new("INSERT INTO u VALUES (1, 5, 2.5, 'x'), (2, 9, NULL, NULL)"),
+            new(Stmt.RecreateUSql),
+            new("SELECT * FROM u"),
+            new("INSERT INTO u VALUES (3, 1, 1.5, 'y')"),
+            new("SELECT id, tag FROM u ORDER BY id", true)
+        };
+
+        DifferentialRunner.RunScript(script, out _).Should().BeNull();
+    }
+
+    [Fact]
     public void Compare_IdenticalRows_ShouldReportNoDifference()
     {
         var stmt = new Stmt("SELECT * FROM t");
@@ -162,6 +177,7 @@ public class DifferentialTests
 
         statements.Count(s => s == Stmt.ReopenSql).Should().BeGreaterThan(50, "reopen must be common");
         statements.Count(s => Regex.IsMatch(s, @"ORDER BY \d+")).Should().BeGreaterThan(50, "positions must be common");
+        statements.Count(s => s == Stmt.RecreateUSql).Should().BeGreaterThan(20, "DROP/CREATE must be drawn");
     }
 
     // ---------- Документація свідомих відмінностей ----------

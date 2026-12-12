@@ -19,6 +19,10 @@ internal sealed record Stmt(string Sql, bool IsTotallyOrdered = false)
 
     /// <summary>Службова інструкція: закрити й заново відкрити файл MiniSQL (SQLite лишається як є).</summary>
     public bool IsReopen => Sql == ReopenSql;
+
+    public const string RecreateUSql = "-- drop and recreate u";
+
+    public bool IsRecreateU => Sql == RecreateUSql;
 }
 
 /// <summary>Результат виконання інструкції одним рушієм, приведений до спільного вигляду.</summary>
@@ -84,6 +88,11 @@ internal sealed class DifferentialHarness : IDisposable
             _mini.Dispose();
             _mini = DatabaseEngine.Open(_dbPath, PoolSize);
             return CompareTables();
+        }
+
+        if (stmt.IsRecreateU)
+        {
+            return RecreateU();
         }
 
         string? problem = Compare(stmt, RunMini(stmt), RunSqlite(stmt));
@@ -324,6 +333,28 @@ internal sealed class DifferentialHarness : IDisposable
         }
 
         return sb.ToString();
+    }
+
+    private string? RecreateU()
+    {
+        (string Mini, string Sqlite)[] steps =
+        [
+            ("DROP TABLE u", "DROP TABLE u"),
+            (MiniSqlDdl[1], SqliteDdl[1])
+        ];
+
+        foreach (var (miniSql, sqliteSql) in steps)
+        {
+            var mini = RunMini(new Stmt(miniSql));
+            var sqlite = RunSqlite(new Stmt(sqliteSql));
+
+            if (mini.Failed || sqlite.Failed)
+            {
+                return $"{miniSql} failed.\n  MiniSQL: {mini.Error ?? "OK"}\n  SQLite:  {sqlite.Error ?? "OK"}";
+            }
+        }
+
+        return CompareTables();
     }
 
     public void Dispose()
