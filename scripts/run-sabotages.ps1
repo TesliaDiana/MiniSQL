@@ -34,7 +34,7 @@ $sabotages = @(
         @{ File = "$core/Engine/DatabaseEngine.cs"; Old = 'bool isNew = disk.PageCount == 0;'; New = 'bool isNew = disk.PageCount <= 1;' }
     ) },
     @{ Id = "S07"; Title = "Tail hint is not updated after a successful insert into an existing page"; Edits = @(
-        @{ File = "$core/Storage/TableHeap.cs"; Old = '_hint.PageId = currentPageId;'; New = '/* sabotage: hint not updated */' }
+        @{ File = "$core/Storage/TableHeap.cs"; Old = '_lastInsert.PageId = currentPageId;'; New = '/* sabotage: hint not updated */' }
     ) },
     @{ Id = "S08"; Title = "Unary minus binds looser than + and *"; Edits = @(
         @{ File = "$core/Parsing/Parser.cs"; Old = 'private const int BpUnary = 13;'; New = 'private const int BpUnary = 8;' }
@@ -72,7 +72,7 @@ $sabotages = @(
         @{ File = "$core/Storage/TableHeap.cs"; Old = 'tailPage.NextPageId = newPageId;'; New = '/* not linked */' }
     ) },
     @{ Id = "S19"; Title = "Tail hint is not updated when a new page is allocated"; Edits = @(
-        @{ File = "$core/Storage/TableHeap.cs"; Old = '_hint.PageId = newPageId;'; New = '/* hint not updated */' }
+        @{ File = "$core/Storage/TableHeap.cs"; Old = '_lastInsert.PageId = newPageId;'; New = '/* hint not updated */' }
     ) },
     @{ Id = "S20"; Title = "ORDER BY 0 is accepted as a position"; Edits = @(
         @{ File = "$core/Binding/Binder.cs"; Old = 'if (position < 1 || position > boundColumns.Count)'; New = 'if (position < 0 || position > boundColumns.Count)' }

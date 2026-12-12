@@ -33,7 +33,7 @@ public sealed class CatalogManager : ITableCatalog
     private readonly Dictionary<string, TableMetadata> _tables = new(StringComparer.OrdinalIgnoreCase);
 
     // Ключ: FirstPageId таблиці. Сторінки не перевикористовуються, тож після DROP і CREATE ключ не збігається
-    private readonly Dictionary<uint, TailHint> _tailHints = new();
+    private readonly Dictionary<uint, LastInsertPage> _lastInsertPages = new();
 
     private CatalogManager(BufferPoolManager bufferPool)
     {
@@ -195,16 +195,16 @@ public sealed class CatalogManager : ITableCatalog
             throw;
         }
 
-        _tailHints.Remove(existing.FirstPageId); // сторінки не перевикористовуються, запис більше не потрібен
+        _lastInsertPages.Remove(existing.FirstPageId); // сторінки не перевикористовуються, запис більше не потрібен
     }
 
     public TableHeap OpenTableHeap(string tableName)
     {
         var metadata = GetTable(tableName);
-        if (!_tailHints.TryGetValue(metadata.FirstPageId, out var hint))
+        if (!_lastInsertPages.TryGetValue(metadata.FirstPageId, out var hint))
         {
-            hint = new TailHint();
-            _tailHints[metadata.FirstPageId] = hint;
+            hint = new LastInsertPage();
+            _lastInsertPages[metadata.FirstPageId] = hint;
         }
 
         return new TableHeap(_bufferPool, metadata.FirstPageId, metadata.Schema, hint);

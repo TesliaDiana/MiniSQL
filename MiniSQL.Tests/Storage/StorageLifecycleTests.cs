@@ -463,7 +463,7 @@ public class StorageLifecycleTests
     }
 
     [Fact]
-    public void Catalog_OpenTableHeap_ShouldKeepTailHintBetweenStatements()
+    public void Catalog_OpenTableHeap_ShouldKeepLastInsertPageBetweenStatements()
     {
         using var pool = new BufferPoolManager(new InMemoryDiskManager(), poolSize: 8);
         var catalog = CatalogManager.CreateNew(pool);

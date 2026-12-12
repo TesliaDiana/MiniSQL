@@ -13,12 +13,12 @@ public sealed class TableHeap
     private readonly BufferPoolManager _bufferPool;
 
     // Остання сторінка, на яку вдало вставляли рядок: наступна вставка починається з неї, а не з FirstPageId
-    private readonly TailHint _hint;
+    private readonly LastInsertPage _lastInsert;
 
     public uint FirstPageId { get; }
     public Schema Schema { get; }
 
-    public TableHeap(BufferPoolManager bufferPool, uint firstPageId, Schema schema, TailHint? hint = null)
+    public TableHeap(BufferPoolManager bufferPool, uint firstPageId, Schema schema, LastInsertPage? hint = null)
     {
         ArgumentNullException.ThrowIfNull(bufferPool);
         ArgumentNullException.ThrowIfNull(schema);
@@ -31,7 +31,7 @@ public sealed class TableHeap
         _bufferPool = bufferPool;
         FirstPageId = firstPageId;
         Schema = schema;
-        _hint = hint ?? new TailHint();
+        _lastInsert = hint ?? new LastInsertPage();
     }
 
     /// <summary>
@@ -237,7 +237,7 @@ public sealed class TableHeap
     {
         // Починаємо з останньої відомої сторінки з вільним місцем, а не з початку ланцюжка.
         // Рух уперед по NextPageId дійде до справжнього хвоста, навіть якщо інший екземпляр додав сторінки.
-        uint currentPageId = _hint.PageId != EngineConstants.InvalidPageId ? _hint.PageId : FirstPageId;
+        uint currentPageId = _lastInsert.PageId != EngineConstants.InvalidPageId ? _lastInsert.PageId : FirstPageId;
         HashSet<uint>? visitedPages = null; // створюється лише тоді, коли доводиться переходити на наступну сторінку
 
         while (true)
@@ -258,7 +258,7 @@ public sealed class TableHeap
                 if (page.TryInsertTuple(serialized, out ushort slotId))
                 {
                     isDirty = true;
-                    _hint.PageId = currentPageId;
+                    _lastInsert.PageId = currentPageId;
                     return new RecordId(currentPageId, slotId);
                 }
 
@@ -313,7 +313,7 @@ public sealed class TableHeap
                 _bufferPool.UnpinPage(currentPageId, tailDirty);
             }
 
-            _hint.PageId = newPageId;
+            _lastInsert.PageId = newPageId;
             return new RecordId(newPageId, newSlotId);
         }
     }
