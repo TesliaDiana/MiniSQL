@@ -31,7 +31,7 @@ public sealed class CatalogManager : ITableCatalog
 
     private readonly BufferPoolManager _bufferPool;
     private readonly Dictionary<string, TableMetadata> _tables = new(StringComparer.OrdinalIgnoreCase);
-    
+
     // Ключ: FirstPageId таблиці. Сторінки не перевикористовуються, тож після DROP і CREATE ключ не збігається
     private readonly Dictionary<uint, TailHint> _tailHints = new();
 
@@ -337,7 +337,7 @@ public sealed class CatalogManager : ITableCatalog
                     $"Corrupted Page 0: invalid FirstPageId ({firstPageId}) for table '{tableName}'.");
             }
 
-            
+
             if (!seenFirstPages.Add(firstPageId))
             {
                 throw new CorruptedPageException(

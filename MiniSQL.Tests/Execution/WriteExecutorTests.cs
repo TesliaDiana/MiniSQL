@@ -262,7 +262,7 @@ public sealed class WriteExecutorTests : IDisposable
         Select("SELECT id, n FROM h ORDER BY id").Should().Equal(expected);
         Select("SELECT * FROM h").Should().HaveCount(20);
     }
-    
+
     [Fact]
     public void Update_WhenRowMovesToLaterExistingPage_ShouldUpdateItExactlyOnce()
     {

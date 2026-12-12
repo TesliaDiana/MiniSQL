@@ -204,12 +204,13 @@ dotnet test MiniSQL.Tests --collect:"XPlat Code Coverage" --settings coverlet.ru
 dotnet reportgenerator -reports:"TestResults/*/coverage.cobertura.xml" -targetdir:coverage-report -reporttypes:"Html;TextSummary"
 
 cd MiniSQL.Tests
-dotnet stryker
+dotnet stryker                                       # основна конфігурація
+dotnet stryker --config-file stryker-config.full.json   # повна: рядкові мутанти й повільні тести
 ```
 
 Stryker.NET 4.8.1 з маніфесту інструментів перевірено з .NET 9 SDK. З .NET 10 SDK ця версія зупиняється з `System.FormatException`, а 5.1.0 на .NET 9 SDK не встановлюється (`DotnetToolSettings.xml was not found`). Для .NET 10 SDK запускайте 5.1.0 поза маніфестом.
 
-Перед повторним запуском покриття видаляйте `TestResults` і `coverage-report`, інакше звіти зіллються. `scripts/list-survivors.ps1` виводить мутантів, що вижили: `powershell -ExecutionPolicy Bypass -File scripts/list-survivors.ps1`.
+Перед повторним запуском покриття видаляйте `TestResults` і `coverage-report`, інакше звіти зіллються. `scripts/list-survivors.ps1` виводить мутантів, що вижили: `powershell -ExecutionPolicy Bypass -File scripts/list-survivors.ps1`. `scripts/run-sabotages.ps1` вносить у код навмисні помилки (саботажі) і перевіряє, що тести їх помічають; запускати з чистого git-дерева.
 
 ## Бенчмарки
 

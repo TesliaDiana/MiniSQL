@@ -309,7 +309,7 @@ public sealed class DatabaseEngineTests : IDisposable
 
         act.Should().NotThrow();
     }
-    
+
     [Fact]
     public void Flush_ShouldWriteDirtyPagesToDiskWithoutClosingTheEngine()
     {

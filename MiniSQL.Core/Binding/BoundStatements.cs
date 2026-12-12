@@ -61,4 +61,3 @@ public sealed record BoundUpdateStatement(
 public sealed record BoundDeleteStatement(
     TableMetadata Table,
     BoundExpression? WhereClause) : BoundStatement;
-    

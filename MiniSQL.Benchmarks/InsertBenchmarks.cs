@@ -46,7 +46,7 @@ public class InsertBenchmarks
             .Select(i => new Tuple(new DataValue[] { i, "user_" + i })).ToArray();
         _longTextRows = Enumerable.Range(0, RowCount)
             .Select(i => new Tuple(new DataValue[] { i, longText })).ToArray();
-        
+
         _singleInserts = Enumerable.Range(0, RowCount)
             .Select(i => $"INSERT INTO t VALUES ({i}, {i * 2}, {i * 3})")
             .ToArray();

@@ -42,4 +42,3 @@ public sealed record BoundBinaryExpression(
 public sealed record BoundIsNullExpression(
     BoundExpression Operand,
     bool IsNegated) : BoundExpression(DataType.Boolean);
-    

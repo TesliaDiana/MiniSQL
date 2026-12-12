@@ -21,3 +21,4 @@ coverage-report/
 survivors*.txt
 stryker-*.log
 sabotage-results.txt
+changes.diff

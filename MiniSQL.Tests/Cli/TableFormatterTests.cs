@@ -120,7 +120,7 @@ public class TableFormatterTests
         act.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*at least 4*");
     }
 
-        [Fact]
+    [Fact]
     public void Format_TruncationInTheMiddleOfAnEmoji_ShouldNotSplitTheSurrogatePair()
     {
         var schema = new Schema([new ColumnDef("s", DataType.String)]);

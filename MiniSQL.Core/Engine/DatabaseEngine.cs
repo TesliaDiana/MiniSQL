@@ -163,28 +163,28 @@ public sealed class DatabaseEngine : IDisposable
                 return QueryResult.ForCommand(0, $"Table '{dropStmt.TableName}' dropped.");
 
             case BoundInsertStatement insertStmt:
-            {
-                int inserted = _insert.Execute(insertStmt);
-                return QueryResult.ForCommand(inserted, $"{inserted} row(s) inserted.");
-            }
+                {
+                    int inserted = _insert.Execute(insertStmt);
+                    return QueryResult.ForCommand(inserted, $"{inserted} row(s) inserted.");
+                }
 
             case BoundUpdateStatement updateStmt:
-            {
-                int updated = _update.Execute(updateStmt);
-                return QueryResult.ForCommand(updated, $"{updated} row(s) updated.");
-            }
+                {
+                    int updated = _update.Execute(updateStmt);
+                    return QueryResult.ForCommand(updated, $"{updated} row(s) updated.");
+                }
 
             case BoundDeleteStatement deleteStmt:
-            {
-                int deleted = _delete.Execute(deleteStmt);
-                return QueryResult.ForCommand(deleted, $"{deleted} row(s) deleted.");
-            }
+                {
+                    int deleted = _delete.Execute(deleteStmt);
+                    return QueryResult.ForCommand(deleted, $"{deleted} row(s) deleted.");
+                }
 
             case BoundSelectStatement selectStmt:
-            {
-                var rows = _selectPlanner.Build(selectStmt).ReadAll();
-                return QueryResult.ForQuery(selectStmt.OutputSchema, rows);
-            }
+                {
+                    var rows = _selectPlanner.Build(selectStmt).ReadAll();
+                    return QueryResult.ForQuery(selectStmt.OutputSchema, rows);
+                }
 
             default:
                 throw new ExecutionException($"Unsupported statement: {bound.GetType().Name}.");

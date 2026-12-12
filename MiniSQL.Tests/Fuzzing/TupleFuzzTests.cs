@@ -39,11 +39,11 @@ public class TupleFuzzTests
                 break;
 
             case 2: // обрізаємо кінець (можливо, повністю)
-            {
-                int cut = rng.Next(1, bytes.Count + 1);
-                bytes.RemoveRange(bytes.Count - cut, cut);
-                break;
-            }
+                {
+                    int cut = rng.Next(1, bytes.Count + 1);
+                    bytes.RemoveRange(bytes.Count - cut, cut);
+                    break;
+                }
 
             case 3: // додаємо зайві байти
                 for (int i = rng.Next(1, 9); i > 0; i--)

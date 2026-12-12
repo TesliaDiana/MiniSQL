@@ -94,7 +94,8 @@ public class StorageFuzzTests
     }
 
     [Fact]
-    public void SlottedPage_Load_ShouldRejectSlotThatRunsPastPageEnd()    {
+    public void SlottedPage_Load_ShouldRejectSlotThatRunsPastPageEnd()
+    {
         byte[] corrupted = new byte[EngineConstants.PageSize];
         var page = SlottedPage.Initialize(corrupted, pageId: 0);
         page.TryInsertTuple([1, 2, 3, 4], out _);

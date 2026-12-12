@@ -35,68 +35,68 @@ public class SlottedPageProperties
             {
                 case 0:
                 case 1: // вставка (двічі частіше, щоб сторінка заповнювалась)
-                {
-                    byte[] data = RandomData.RandomBytes(rng, rng.Next(1, 700));
-                    bool hasDeletedSlot = page.SlotCount > model.Count;
-                    int needed = data.Length + (hasDeletedSlot ? 0 : SlottedPage.SlotSize);
-                    bool shouldFit = FreeAfterCompaction(page, model) >= needed;
-
-                    bool inserted = page.TryInsertTuple(data, out ushort slot);
-
-                    inserted.Should().Be(shouldFit, context);
-                    if (inserted)
                     {
-                        model.ContainsKey(slot).Should().BeFalse(context);
-                        model[slot] = data;
-                    }
+                        byte[] data = RandomData.RandomBytes(rng, rng.Next(1, 700));
+                        bool hasDeletedSlot = page.SlotCount > model.Count;
+                        int needed = data.Length + (hasDeletedSlot ? 0 : SlottedPage.SlotSize);
+                        bool shouldFit = FreeAfterCompaction(page, model) >= needed;
 
-                    break;
-                }
+                        bool inserted = page.TryInsertTuple(data, out ushort slot);
 
-                case 2: // видалення
-                {
-                    if (model.Count > 0 && rng.Next(4) != 0)
-                    {
-                        ushort victim = model.Keys.ElementAt(rng.Next(model.Count));
-                        page.DeleteTuple(victim).Should().BeTrue(context);
-                        model.Remove(victim);
-                    }
-                    else
-                    {
-                        // Видалення неіснуючого або вже видаленого слота має повертати false
-                        ushort ghost = (ushort)rng.Next(0, page.SlotCount + 3);
-                        if (!model.ContainsKey(ghost))
+                        inserted.Should().Be(shouldFit, context);
+                        if (inserted)
                         {
-                            page.DeleteTuple(ghost).Should().BeFalse(context);
+                            model.ContainsKey(slot).Should().BeFalse(context);
+                            model[slot] = data;
                         }
-                    }
 
-                    break;
-                }
-
-                default: // оновлення
-                {
-                    if (model.Count == 0)
-                    {
                         break;
                     }
 
-                    ushort target = model.Keys.ElementAt(rng.Next(model.Count));
-                    byte[] data = RandomData.RandomBytes(rng, rng.Next(1, 1200));
-                    int oldLength = model[target].Length;
-                    int availableWithoutOld = FreeAfterCompaction(page, model) + oldLength;
-                    bool shouldFit = data.Length <= oldLength || availableWithoutOld >= data.Length;
-
-                    bool updated = page.TryUpdateTuple(target, data);
-
-                    updated.Should().Be(shouldFit, context);
-                    if (updated)
+                case 2: // видалення
                     {
-                        model[target] = data;
+                        if (model.Count > 0 && rng.Next(4) != 0)
+                        {
+                            ushort victim = model.Keys.ElementAt(rng.Next(model.Count));
+                            page.DeleteTuple(victim).Should().BeTrue(context);
+                            model.Remove(victim);
+                        }
+                        else
+                        {
+                            // Видалення неіснуючого або вже видаленого слота має повертати false
+                            ushort ghost = (ushort)rng.Next(0, page.SlotCount + 3);
+                            if (!model.ContainsKey(ghost))
+                            {
+                                page.DeleteTuple(ghost).Should().BeFalse(context);
+                            }
+                        }
+
+                        break;
                     }
 
-                    break;
-                }
+                default: // оновлення
+                    {
+                        if (model.Count == 0)
+                        {
+                            break;
+                        }
+
+                        ushort target = model.Keys.ElementAt(rng.Next(model.Count));
+                        byte[] data = RandomData.RandomBytes(rng, rng.Next(1, 1200));
+                        int oldLength = model[target].Length;
+                        int availableWithoutOld = FreeAfterCompaction(page, model) + oldLength;
+                        bool shouldFit = data.Length <= oldLength || availableWithoutOld >= data.Length;
+
+                        bool updated = page.TryUpdateTuple(target, data);
+
+                        updated.Should().Be(shouldFit, context);
+                        if (updated)
+                        {
+                            model[target] = data;
+                        }
+
+                        break;
+                    }
             }
 
             // Після кожного кроку сторінка й модель мають збігатися, а структура сторінки залишатися валідною

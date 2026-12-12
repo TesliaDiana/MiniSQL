@@ -115,11 +115,11 @@ public static class TableFormatter
                 return value.AsInt32.ToString(CultureInfo.InvariantCulture);
 
             case DataType.Double:
-            {
-                // 20.0 показуємо як "20.0", щоб Double не плутався з Int32
-                string text = value.AsDouble.ToString("R", CultureInfo.InvariantCulture);
-                return text.IndexOfAny(new[] { '.', 'E', 'N', 'I' }) < 0 ? text + ".0" : text;
-            }
+                {
+                    // 20.0 показуємо як "20.0", щоб Double не плутався з Int32
+                    string text = value.AsDouble.ToString("R", CultureInfo.InvariantCulture);
+                    return text.IndexOfAny(new[] { '.', 'E', 'N', 'I' }) < 0 ? text + ".0" : text;
+                }
 
             case DataType.Boolean:
                 return value.AsBoolean ? "TRUE" : "FALSE";

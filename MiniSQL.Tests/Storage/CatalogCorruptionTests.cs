@@ -179,7 +179,7 @@ public class CatalogCorruptionTests
 
         Load(page).Should().Throw<CorruptedPageException>().WithMessage("*duplicate FirstPageId*");
     }
-    
+
     [Fact]
     public void LoadExisting_WithDuplicateTableEntries_ShouldThrowCorruptedPageException()
     {

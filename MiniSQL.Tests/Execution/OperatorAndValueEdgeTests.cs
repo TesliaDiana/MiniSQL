@@ -4,7 +4,6 @@ using MiniSQL.Core.Common;
 using MiniSQL.Core.Exceptions;
 using MiniSQL.Core.Execution;
 using MiniSQL.Core.Parsing.Ast;
-using MiniSQL.Tests.Execution;
 using Xunit;
 
 namespace MiniSQL.Tests.Execution;

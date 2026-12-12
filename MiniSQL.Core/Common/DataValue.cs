@@ -96,7 +96,7 @@ public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
             DataType.Double => HashCode.Combine(DataType.Double, _doubleValue)
         };
     }
-    
+
     /// <summary>
     /// Порядок значень: NULL найменший (перший при ASC); числа числово; тексти за кодовими точками Unicode,
     /// а не за одиницями UTF-16 (як у SQLite). Значення різних типів порівнювати не можна.
@@ -153,7 +153,7 @@ public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
 
     public static bool operator ==(DataValue left, DataValue right) => left.Equals(right);
     public static bool operator !=(DataValue left, DataValue right) => !left.Equals(right);
-  
+
     public override string ToString()
     {
         if (Type is not { } type)

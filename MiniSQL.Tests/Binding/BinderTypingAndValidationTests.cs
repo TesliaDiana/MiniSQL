@@ -5,7 +5,6 @@ using MiniSQL.Core.Exceptions;
 using MiniSQL.Core.Parsing.Ast;
 using MiniSQL.Core.Storage;
 using MiniSQL.Tests.Fuzzing;
-using MiniSQL.Tests.Binding;
 using Xunit;
 
 namespace MiniSQL.Tests.Binding;
@@ -412,7 +411,7 @@ public sealed class BinderTypingAndValidationTests
 
         act.Should().Throw<ExecutionException>().WithMessage("Column 'nope' does not exist*");
     }
-    
+
     [Fact]
     public void BindSelect_OnConditionNamingLaterJoinedTable_ShouldSayItIsJoinedLaterNotUnknown()
     {

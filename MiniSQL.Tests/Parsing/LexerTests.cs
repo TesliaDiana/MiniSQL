@@ -159,7 +159,7 @@ public sealed class LexerTests
 
         act.Should().Throw<SqlSyntaxException>().WithMessage("*Unexpected character*");
     }
-    
+
     [Fact]
     public void Tokenize_StringLiteralWithWindowsNewline_ShouldKeepBothCharacters()
     {

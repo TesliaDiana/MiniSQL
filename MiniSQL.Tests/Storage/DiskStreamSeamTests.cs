@@ -187,7 +187,7 @@ public class DiskStreamSeamTests
         write.Should().Throw<ObjectDisposedException>();
         flush.Should().Throw<ObjectDisposedException>();
     }
-    
+
     [Fact]
     public void Constructor_WithTrailingPartialPageAfterSeveralPages_ShouldThrowCorruptedPage()
     {

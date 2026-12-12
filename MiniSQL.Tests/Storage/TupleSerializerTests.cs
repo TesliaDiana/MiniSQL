@@ -194,7 +194,7 @@ public class TupleSerializerTests
     {
         var schema = new Schema([new ColumnDef("flag", DataType.Boolean, IsNullable: false)]);
         byte[] truncated = [0x00]; // є NullBitmap, але немає байта значення
-        
+
         var ex = Assert.Throws<CorruptedPageException>(() => TupleSerializer.Deserialize(truncated, schema));
         Assert.Contains("reading Boolean column", ex.Message);
     }

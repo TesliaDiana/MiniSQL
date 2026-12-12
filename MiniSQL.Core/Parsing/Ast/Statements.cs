@@ -66,4 +66,3 @@ public sealed record UpdateStatement(
 public sealed record DeleteStatement(
     string TableName,
     ExpressionNode? WhereClause = null) : StatementNode;
-    

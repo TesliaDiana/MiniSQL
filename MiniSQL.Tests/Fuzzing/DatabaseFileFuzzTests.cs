@@ -67,22 +67,22 @@ public sealed class DatabaseFileFuzzTests : IDisposable
                 return data;
 
             case 4: // дві сторінки міняються місцями
-            {
-                if (pages < 2)
                 {
+                    if (pages < 2)
+                    {
+                        return data;
+                    }
+
+                    int first = rng.Next(pages);
+                    int second = (first + 1 + rng.Next(pages - 1)) % pages;
+                    var a = data.AsSpan(first * pageSize, pageSize);
+                    var b = data.AsSpan(second * pageSize, pageSize);
+
+                    byte[] temp = a.ToArray();
+                    b.CopyTo(a);
+                    temp.CopyTo(b);
                     return data;
                 }
-
-                int first = rng.Next(pages);
-                int second = (first + 1 + rng.Next(pages - 1)) % pages;
-                var a = data.AsSpan(first * pageSize, pageSize);
-                var b = data.AsSpan(second * pageSize, pageSize);
-
-                byte[] temp = a.ToArray();
-                b.CopyTo(a);
-                temp.CopyTo(b);
-                return data;
-            }
 
             default: // файл обрізається до меншої кількості цілих сторінок
                 return pages < 2 ? data : data[..(rng.Next(1, pages) * pageSize)];
