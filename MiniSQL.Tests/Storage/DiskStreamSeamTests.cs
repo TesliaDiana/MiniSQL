@@ -160,7 +160,7 @@ public class DiskStreamSeamTests
         nullStream.Should().Throw<ArgumentNullException>();
     }
 
-        [Fact]
+    [Fact]
     public void Flush_AndDispose_ShouldFlushTheUnderlyingStream()
     {
         var stream = new TrickleStream(Pages(1), maxChunk: 100);
@@ -187,8 +187,8 @@ public class DiskStreamSeamTests
         write.Should().Throw<ObjectDisposedException>();
         flush.Should().Throw<ObjectDisposedException>();
     }
-
-        [Fact]
+    
+    [Fact]
     public void Constructor_WithTrailingPartialPageAfterSeveralPages_ShouldThrowCorruptedPage()
     {
         Action act = () => _ = new DiskStorageManager(

@@ -5,7 +5,8 @@ using MiniSQL.Core.Storage;
 namespace MiniSQL.Tests.Fuzzing;
 
 /// <summary>
-/// Диск у пам'яті з лічильниками викликів і штучними збоями: читання (FailReads) та запису (FailWritesAfter).
+/// Диск у пам'яті з лічильниками викликів і штучними збоями: читання (FailReads), 
+/// запису (FailWritesAfter) та виділення сторінки (FailAllocate).
 /// </summary>
 internal sealed class SpyDisk : IDiskManager
 {
