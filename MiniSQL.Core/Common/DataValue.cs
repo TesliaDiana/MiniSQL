@@ -55,8 +55,8 @@ public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
         : throw new ExecutionException($"Expected Double value, but got {Type?.ToString() ?? "NULL"}.");
 
     /// <summary>
-    /// Рівність за типом і значенням: тексти порівнюються порядково (Ordinal), NaN дорівнює NaN.
-    /// Узгоджена з <see cref="CompareTo"/>: рівні значення дають 0.
+    /// Рівність для словників і HashSet: NaN дорівнює NaN, а значення різних типів (1 та 1.0) не рівні.
+    /// SQL-порівняння (де NULL = NULL це NULL) виконує ExpressionEvaluator, а не цей метод.
     /// </summary>
     public bool Equals(DataValue other)
     {
@@ -98,8 +98,8 @@ public readonly struct DataValue : IEquatable<DataValue>, IComparable<DataValue>
     }
 
     /// <summary>
-    /// Порядок значень: NULL найменший (перший при ASC); числа числово; тексти за кодовими точками Unicode,
-    /// а не за одиницями UTF-16 (як у SQLite). Значення різних типів порівнювати не можна.
+    /// Порядок для ORDER BY: NULL найменший, рядки за кодовими точками Unicode.
+    /// Значення різних типів не порівнюються і дають ExecutionException.
     /// </summary>
     public int CompareTo(DataValue other)
     {
