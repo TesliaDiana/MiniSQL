@@ -10,6 +10,12 @@ if (args.Length > 0 && args[0] is "-h" or "--help")
     return 0;
 }
 
+if (args.Length > 0 && args[0].StartsWith('-'))
+{
+    Console.Error.WriteLine($"Unknown option '{args[0]}'. Use --help.");
+    return 2;
+}
+
 string dbPath = args.Length > 0 ? args[0] : "minisql.db";
 
 Console.OutputEncoding = Encoding.UTF8;

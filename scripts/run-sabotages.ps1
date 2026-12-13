@@ -303,7 +303,11 @@ try {
                 $verdict = "COMPILE ERROR"; $details = "sabotage does not compile (my mistake, ignore)"
             } elseif ($LASTEXITCODE -ne 0) {
                 $names = [regex]::Matches($out, '\]\s+(\S+) \[FAIL\]') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique -First 3
-                $verdict = "CAUGHT"; $details = ($names -join "; ")
+                if ($names) {
+                    $verdict = "CAUGHT"; $details = ($names -join "; ")
+                } else {
+                    $verdict = "UNCLEAR"; $details = "dotnet test failed but no failing test was reported (restore, host crash or hang?): check manually"
+                }
             } else {
                 $verdict = "SURVIVED"; $details = "all tests passed"
             }

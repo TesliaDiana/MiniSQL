@@ -1,5 +1,6 @@
 # MiniSQL
 
+![CI](https://github.com/TesliaDiana/MiniSQL/actions/workflows/ci.yml/badge.svg)
 Вбудований реляційний рушій баз даних на C# (.NET 8), написаний з нуля: без ORM, сторонніх СУБД і готових парсерів. Дані зберігаються в одному бінарному файлі `.db` сторінками по 4096 байт. Проєкт також слугує полігоном для просунутого тестування: property-based, fuzzing, диференційного та мутаційного тестування й бенчмаркінгу.
 
 Повний дизайн-документ: [docs/DESIGN.md](docs/DESIGN.md).
@@ -196,6 +197,9 @@ Mutation Score вище виміряно конфігурацією `stryker-con
 - недосяжні захисні гілки (`Parser.Peek`, `ExpressionEvaluator.ToDouble`, приватний `GetEnumerator` у `JoinedRow`, перевірка розміру буфера в `WriteCatalogToBuffer`);
 - невикористані приватні поля `DataValue` (`_boolValue` для не-булевих значень).
 Не покрито 25 рядки із 3416 (деталі в `coverage-report/index.html`). Stryker у безпечному режимі пропустив мутанти в шести методах (`TableHeap.InsertSerializedTuple`, `CatalogManager.CreateTable`, `DropTable`, `LoadCatalogFromBuffer`, `ExpressionEvaluator.EvaluateComparison`, `RowValidator.Build`): після його перетворень вони не компілюються. Ці методи покриті тестами, але в Mutation Score не враховані.
+- `SlottedPage.ValidateIntegrity` / `TryMarkRange`: `overlappingSlot` не буває нулем (перший слот не може перетнутись із попередніми), `>>` проти `>>>` на невід'ємних числах, `|=` проти `^=` після перевірки, що біти вільні;
+- `Binder.BindScope`: для однієї таблиці префіксована схема дає ті самі індекси, тож умова `_isJoin` при виборі схеми пошуку еквівалентна;
+- звільнення перечитувача в `SeqScanOperator`: `TableHeap.Scan` знімає піни до кожного `yield`, тож це не спостерігається.
 
 Покриття та мутаційний аналіз:
 
