@@ -302,8 +302,19 @@ try {
             if ($out -match 'error CS\d+') {
                 $verdict = "COMPILE ERROR"; $details = "sabotage does not compile (my mistake, ignore)"
             } elseif ($LASTEXITCODE -ne 0) {
-                $names = [regex]::Matches($out, '\]\s+(\S+) \[FAIL\]') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique -First 3
-                if ($names) {
+                $names = @(
+                    [regex]::Matches($out, '(?m)(?:\]\s+|^\s*Failed\s+)(.+?)\s+\[(?:FAIL|\d)') |
+                        ForEach-Object { $_.Groups[1].Value.Trim() }
+                )
+                if (-not $names) {
+                    $names = @(
+                        [regex]::Matches($out, 'error TESTERROR:\s*\r?\n\s*([^\r\n(]+)') |
+                            ForEach-Object { ($_.Groups[1].Value -replace '\s+', '').Trim() }
+                    )
+                }
+                $names = $names | Select-Object -Unique -First 3
+                $hasFailedSummary = $out -match 'Test summary:.*failed:\s*[1-9]\d*|Failed:\s*[1-9]\d*'
+                if ($names -or $hasFailedSummary) {
                     $verdict = "CAUGHT"; $details = ($names -join "; ")
                 } else {
                     $verdict = "UNCLEAR"; $details = "dotnet test failed but no failing test was reported (restore, host crash or hang?): check manually"
