@@ -14,6 +14,9 @@ public class DifferentialTests
     private static readonly int ScenarioCount =
         int.TryParse(Environment.GetEnvironmentVariable("MINISQL_DIFF_SEEDS"), out int n) && n > 0 ? n : 150;
 
+    private static readonly int FirstSeed =
+        int.TryParse(Environment.GetEnvironmentVariable("MINISQL_DIFF_FIRST_SEED"), out int first) && first > 0 ? first : 1;
+
     private static object?[] Row(params object?[] values) => values;
 
     private static Outcome Result(params object?[][] rows) => new() { Rows = rows.ToList() };
@@ -41,9 +44,6 @@ public class DifferentialTests
             Assert.Fail(DifferentialRunner.BuildReport(seed, minimal, minimalProblem));
         }
     }
-
-    private static readonly int FirstSeed =
-        int.TryParse(Environment.GetEnvironmentVariable("MINISQL_DIFF_FIRST_SEED"), out int first) && first > 0 ? first : 1;
 
     // ---------- Перевірка самої обв'язки ----------
 

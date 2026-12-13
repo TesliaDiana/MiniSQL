@@ -112,6 +112,7 @@ DELETE FROM t [WHERE condition];
 - `TableFormatter` вирівнює колонки за кількістю символів UTF-16, тому CJK та емодзі (подвійна ширина) можуть зсувати таблицю.
 - Аліас із `SELECT` у `ORDER BY` працює лише як ціле ім'я: `ORDER BY next_age` дозволено, а `ORDER BY next_age + 1` дає помилку «Column 'next_age' does not exist». У виразах можна використовувати лише колонки таблиць.
 - Помилки файлової системи (`IOException`: файл зайнятий іншим процесом, немає місця на диску тощо) не загортаються в `MiniSqlException`. Користувач бібліотеки має ловити їх окремо; CLI ловить їх при відкритті файлу.
+- `SELECT DISTINCT` дає синтаксичну помилку «DISTINCT is not supported» (слово `distinct` лишається доступним як ім'я колонки).
 
 ### Відмінності від SQLite
 
@@ -122,7 +123,7 @@ DELETE FROM t [WHERE condition];
 | Ділення на нуль | помилка виконання | `NULL` |
 | Цілі числа | 32-бітні, помилка при переповненні | 64-бітні |
 | `-0.0` | зберігається | повертається як `0.0` |
-| Типізація | статична: помилка типів до виконання (`INSERT` INT у BOOL, `'1'` у DOUBLE, INT у TEXT відхиляються) | динамічна, значення перетворюються |
+| Типізація | статична: помилка типів до виконання (`INSERT` INT у BOOL, `'1'` у DOUBLE, INT у TEXT відхиляються) ; WHERE flag = 1 та NOT 1 теж відхиляються на етапі прив'язки | динамічна, значення перетворюються |
 | `JOIN ... ON` із пізнішою таблицею | помилка (SQL-92, 7.5): умова бачить лише таблиці ліворуч | приймає |
 | `OFFSET` без `LIMIT` | дозволено | синтаксична помилка |
 | Від'ємний `LIMIT` | синтаксична помилка (`LIMIT -1`) | означає «без ліміту» |
@@ -177,9 +178,9 @@ MINISQL_DIFF_SEEDS=2000 dotnet test --filter "FullyQualifiedName~Differential"  
 
 | Метрика | Ціль | Результат |
 |---|---|---|
-| Покриття рядків (`MiniSQL.Core`) | > 90 % | **99,2 %** (3389 із 3416) |
-| Покриття гілок | > 90 % | **97,3 %** (1326 із 1362) |
-| Mutation Score | ≥ 85 % | **97,81 %** (1499 вбито, 62 таймаутів, 32 вижив, 3 без покриття, із 1596 оцінених мутантів) |
+| Покриття рядків (`MiniSQL.Core`) | > 90 % | **99,2 %** (3391 із 3416) |
+| Покриття гілок | > 90 % | **97,4 %** (1327 із 1362) |
+| Mutation Score | ≥ 85 % | **97,49 %** (1529 вбито, 27 таймаутів, 37 вижив, 3 без покриття, із 1596 оцінених мутантів) |
 | Саботажі | PowerShell-скрипт | `scripts/run-sabotages.ps1`: понад 70 ручних ін'єкцій малих помилок (бінарний формат, буферний пул, парсер, біндер, виконавець), кожна має бути виявлена хоч одним тестом: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/run-sabotages.ps1` |
 | Cache Hit Ratio LRU на гарячих даних | > 85 % | **89,2 % – 99,0 %** (перевіряється тестом `BufferPoolHitRatioTests`) |
 
@@ -194,7 +195,7 @@ Mutation Score вище виміряно конфігурацією `stryker-con
 - `<=` замість `<` у циклах по слотах і порівняннях біндінг-пріоритетів, зсуви `>>>` проти `>>` на невід'ємних числах, `|=` проти `^=` на нульових бітах;
 - недосяжні захисні гілки (`Parser.Peek`, `ExpressionEvaluator.ToDouble`, приватний `GetEnumerator` у `JoinedRow`, перевірка розміру буфера в `WriteCatalogToBuffer`);
 - невикористані приватні поля `DataValue` (`_boolValue` для не-булевих значень).
-Не покрито 42 рядки із 3421 (деталі в `coverage-report/index.html`). Stryker у безпечному режимі пропустив мутанти в шести методах (`TableHeap.InsertSerializedTuple`, `CatalogManager.CreateTable`, `DropTable`, `LoadCatalogFromBuffer`, `ExpressionEvaluator.EvaluateComparison`, `RowValidator.Build`): після його перетворень вони не компілюються. Ці методи покриті тестами, але в Mutation Score не враховані.
+Не покрито 25 рядки із 3416 (деталі в `coverage-report/index.html`). Stryker у безпечному режимі пропустив мутанти в шести методах (`TableHeap.InsertSerializedTuple`, `CatalogManager.CreateTable`, `DropTable`, `LoadCatalogFromBuffer`, `ExpressionEvaluator.EvaluateComparison`, `RowValidator.Build`): після його перетворень вони не компілюються. Ці методи покриті тестами, але в Mutation Score не враховані.
 
 Покриття та мутаційний аналіз:
 

@@ -83,6 +83,22 @@ public sealed class StateAndLifecycleTests
             .Should().Equal(Enumerable.Range(1, 12));
     }
 
+    [Fact]
+    public void InsertIntoAlreadyFlushedPage_ShouldMarkItDirtyAndSurviveReopen()
+    {
+        var disk = new InMemoryDiskManager();
+        using (var db = DatabaseEngine.Open(disk, poolSize: 8))
+        {
+            db.Query("CREATE TABLE t (a INT)");
+            db.Query("INSERT INTO t VALUES (1)");
+            db.Flush();
+            db.Query("INSERT INTO t VALUES (2)");
+        }
+
+        using var reopened = DatabaseEngine.Open(disk, poolSize: 8);
+        reopened.Query("SELECT a FROM t").Rows.Should().HaveCount(2);
+    }
+
     // Рішення design doc 2.5: місце після DELETE повторно використовується лише після перевідкриття файлу
     [Fact]
     public void DeleteThenInsert_ShouldReuseFreedSpaceOnlyAfterReopen()
@@ -119,6 +135,6 @@ public sealed class StateAndLifecycleTests
         uint sameSession = PagesAfterWorkload(reopenBeforeInsert: false);
         uint afterReopen = PagesAfterWorkload(reopenBeforeInsert: true);
 
-        afterReopen.Should().BeLessThan(sameSession);
+        (sameSession, afterReopen).Should().Be((87u, 59u));
     }
 }

@@ -320,6 +320,17 @@ public sealed class ParserTests
     }
 
     [Fact]
+    public void Parse_SelectDistinct_ShouldReportUnsupportedInsteadOfTreatingItAsAColumn()
+    {
+        Action distinct = () => Parser.Parse("SELECT DISTINCT a FROM t");
+        distinct.Should().Throw<SqlSyntaxException>().WithMessage("*DISTINCT is not supported*");
+
+        Parser.Parse("SELECT distinct FROM t");
+        Parser.Parse("SELECT distinct, a FROM t");
+        Parser.Parse("SELECT distinct.x FROM t");
+    }
+
+    [Fact]
     public void Parse_SelectWithoutJoin_ShouldLeaveJoinsNull()
     {
         var stmt = Parser.Parse("SELECT * FROM users").Should().BeOfType<SelectStatement>().Subject;

@@ -17,6 +17,7 @@ internal sealed class SpyDisk : IDiskManager
     public int DisposeCalls { get; private set; }
     public bool FailReads { get; set; }
     public bool IsDisposed { get; private set; }
+    public bool FailWritesWithIOException { get; set; }
 
     public uint PageCount => _inner.PageCount;
 
@@ -36,7 +37,9 @@ internal sealed class SpyDisk : IDiskManager
     {
         if (FailWritesAfter is int limit && WriteCalls >= limit)
         {
-            throw new StorageException("injected write failure");
+            throw FailWritesWithIOException
+                ? new IOException("injected disk I/O failure")
+                : new StorageException("injected write failure");
         }
 
         WriteCalls++;

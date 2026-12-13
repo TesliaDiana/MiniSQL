@@ -160,6 +160,19 @@ public class TupleSerializerTests
     }
 
     [Fact]
+    public void Deserialize_WithBitsSetBeyondTheLastColumn_ThrowsCorruptedPageException()
+    {
+        var one = new Schema([new ColumnDef("a", DataType.Int32, IsNullable: false)]);
+        var eight = new Schema(Enumerable.Range(0, 8).Select(i => new ColumnDef($"c{i}", DataType.Int32)));
+
+        Action padding = () => TupleSerializer.Deserialize(new byte[] { 0x02, 1, 0, 0, 0 }, one);
+
+        padding.Should().Throw<CorruptedPageException>().WithMessage("*beyond the last column*");
+        // Рівно 8 колонок: усі біти значущі, ушкодженням це не є
+        TupleSerializer.Deserialize(new byte[] { 0xFF }, eight).Length.Should().Be(8);
+    }
+
+    [Fact]
     public void Deserialize_WithUnknownColumnTypeInSchema_ShouldThrowCorruptedPage()
     {
         var schema = new Schema([new ColumnDef("a", (DataType)99, IsNullable: false)]);

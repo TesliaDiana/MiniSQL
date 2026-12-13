@@ -20,6 +20,7 @@ public class StorageFuzzTests
     public void Fuzzing_RandomByteArrays_ShouldNeverCrashDeserializerWithUnhandledException()
     {
         var rng = new Random(1337); // Фіксований seed для 100% відтворюваності тестів
+        int rejected = 0;
 
         for (int iteration = 0; iteration < 500; iteration++)
         {
@@ -34,18 +35,22 @@ public class StorageFuzzTests
             catch (CorruptedPageException)
             {
                 // Очікувана безпечна реакція на сміттєві байти
+                rejected++;
             }
             catch (Exception ex)
             {
                 Assert.Fail($"Iteration {iteration}: unexpected exception {ex.GetType().Name}: {ex.Message}");
             }
         }
+        rejected.Should().BeGreaterThan(450);
     }
 
     [Fact]
     public void Fuzzing_BitFlipsInValidSlottedPage_ShouldOnlyThrowCorruptedPageExceptionOrSucceed()
     {
         var rng = new Random(4242);
+        int survived = 0; 
+        int rejected = 0;
 
         // Створюємо коректну сторінку з кількома серіалізованими кортежами
         byte[] validPage = new byte[EngineConstants.PageSize];
@@ -81,16 +86,19 @@ public class StorageFuzzTests
                         _ = TupleSerializer.Deserialize(bytes, FuzzSchema);
                     }
                 }
+                survived++;
             }
             catch (CorruptedPageException)
             {
                 // Єдиний дозволений тип винятку при пошкоджених даних
+                rejected++;
             }
             catch (Exception ex)
             {
                 Assert.Fail($"Fuzz round {round}: unexpected {ex.GetType().Name}: {ex.Message}");
             }
         }
+        survived.Should().BeGreaterThan(30); rejected.Should().BeGreaterThan(5);
     }
 
     [Fact]

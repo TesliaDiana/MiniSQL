@@ -303,6 +303,14 @@ public sealed class Parser
     {
         Expect(TokenType.Select, "Expected 'SELECT'.");
 
+        // DISTINCT не підтримується. Без цієї перевірки "SELECT DISTINCT a" читається як колонка DISTINCT з аліасом a
+        if (Current.Type == TokenType.Identifier
+            && Current.Lexeme.Equals("DISTINCT", StringComparison.OrdinalIgnoreCase)
+            && Peek(1).Type is not (TokenType.Comma or TokenType.From or TokenType.Dot))
+        {
+            throw SyntaxError("DISTINCT is not supported.", Current);
+        }
+
         var columns = new List<SelectItemNode>();
         do
         {

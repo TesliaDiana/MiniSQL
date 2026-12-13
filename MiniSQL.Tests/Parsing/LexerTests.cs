@@ -179,6 +179,15 @@ public sealed class LexerTests
     }
 
     [Fact]
+    public void Tokenize_LineCommentEndedByLoneCarriageReturn_ShouldNotSwallowTheNextLine()
+    {
+        var tokens = new Lexer("SELECT 1 -- note\rFROM t").Tokenize();
+
+        tokens.Select(t => t.Type).Should().Equal(
+            TokenType.Select, TokenType.IntegerLiteral, TokenType.From, TokenType.Identifier, TokenType.EndOfFile);
+    }
+
+    [Fact]
     public void Tokenize_LoneCarriageReturn_ShouldStartNewLine()
     {
         var tokens = new Lexer("a\rb").Tokenize();

@@ -298,6 +298,19 @@ public sealed class SqlExecutionTests : IDisposable
         outOfRange.Should().Throw<ExecutionException>().WithMessage("*not in select list*");
     }
 
+    [Fact]
+    public void QualifiersAliasesAndJoinedColumnLookup_ShouldBeCaseInsensitive()
+    {
+        Exec("CREATE TABLE users (id INT)");
+        Exec("CREATE TABLE orders (user_id INT)");
+        Exec("INSERT INTO users VALUES (1)");
+        Exec("INSERT INTO orders VALUES (1)");
+
+        Select("SELECT USERS.ID, USER_ID AS X FROM users JOIN ORDERS ON USERS.id = Orders.USER_ID ORDER BY x")
+            .Should().Equal(T(1, 1));
+        Select("SELECT USERS.* FROM users JOIN orders ON users.id = orders.user_id").Should().Equal(T(1));
+    }
+
     // ---------- DELETE ----------
 
     [Fact]

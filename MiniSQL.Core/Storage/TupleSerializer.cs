@@ -109,6 +109,15 @@ public static class TupleSerializer
         }
 
         ReadOnlySpan<byte> bitmapSpan = source[..bitmapLength];
+
+        // Біти після останньої колонки завжди нульові (так пише Serialize): ненульові означають пошкодження
+        int usedBitsInLastByte = schema.Count % 8;
+        if (usedBitsInLastByte != 0 && (bitmapSpan[bitmapLength - 1] >> usedBitsInLastByte) != 0)
+        {
+            throw new CorruptedPageException(
+                $"Corrupted tuple: NullBitmap has bits set beyond the last column ({schema.Count} columns).");
+        }
+
         var values = new DataValue[schema.Count];
         int offset = bitmapLength;
 

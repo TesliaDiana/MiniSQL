@@ -162,4 +162,18 @@ public class WriteFailureTests
             }
         }
     }
+
+    [Fact]
+    public void FileSystemWriteFailure_ShouldReachTheCallerAsIOException()
+    {
+        var disk = new SpyDisk { FailWritesWithIOException = true };
+        using var db = DatabaseEngine.Open(disk, poolSize: 3);
+        Seed(db);
+        disk.FailWritesAfter = disk.WriteCalls;
+
+        Action act = () => db.Query("UPDATE t SET s = 'u'");
+
+        act.Should().Throw<IOException>();
+        disk.FailWritesAfter = null;
+    }
 }

@@ -287,6 +287,20 @@ public sealed class OperatorTests : IDisposable
             Enumerable.Range(0, 40).Where(i => i % 2 == 0).Concat(Enumerable.Range(0, 40).Where(i => i % 2 == 1)));
     }
 
+    [Fact]
+    public void Sort_OpenedTwice_ShouldSortAgain()
+    {
+        var sort = new SortOperator(SortInput(), [new BoundOrderByItem(Col(1, DataType.Int32), false)]);
+
+        sort.Open();
+        var first = Drain(sort);
+        sort.Open();
+        var second = Drain(sort);
+        sort.Close();
+
+        second.Should().Equal(first);
+    }
+
     // ---------- LimitOperator ----------
 
     private static ListOperator Five() => Rows(T(1), T(2), T(3), T(4), T(5));
@@ -368,6 +382,20 @@ public sealed class OperatorTests : IDisposable
 
         negLimit.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*LIMIT cannot be negative*");
         negOffset.Should().Throw<ArgumentOutOfRangeException>().WithMessage("*OFFSET cannot be negative*");
+    }
+
+    [Fact]
+    public void Limit_OpenedTwice_ShouldResetItsCounters()
+    {
+        var limit = new LimitOperator(Five(), limit: 2, offset: 1);
+
+        limit.Open();
+        var first = Drain(limit);
+        limit.Open();
+        var second = Drain(limit);
+        limit.Close();
+
+        second.Should().Equal(first);
     }
 
     // ---------- SeqScanOperator та повний конвеєр на реальних таблицях ----------
@@ -462,6 +490,20 @@ public sealed class OperatorTests : IDisposable
         var result = plan.ReadAll();
 
         result.Should().Equal(T("Ann", 50), T("Bob", 20));
+    }
+
+    [Fact]
+    public void Join_OpenedTwice_ShouldProduceTheSameRows()
+    {
+        var join = new NestedLoopJoinOperator(Users(), Orders(), UsersOrdersCondition());
+
+        join.Open();
+        var first = Drain(join);
+        join.Open();
+        var second = Drain(join);
+        join.Close();
+
+        second.Should().Equal(first);
     }
 
     public void Dispose()
